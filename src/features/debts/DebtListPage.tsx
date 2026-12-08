@@ -77,7 +77,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative flex h-[100dvh] flex-col bg-bg">
+      <div className="relative flex h-full min-h-0 flex-col bg-bg">
         {/* Header */}
         <header className="sticky top-0 z-20 border-b border-border/40 bg-bg/80 backdrop-blur-md">
           <div className="safe-top" />

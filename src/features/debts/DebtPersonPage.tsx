@@ -79,7 +79,7 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative flex h-[100dvh] flex-col bg-bg">
+      <div className="relative flex h-full min-h-0 flex-col bg-bg">
         <header className="sticky top-0 z-20 border-b border-border/40 bg-bg/80 backdrop-blur-md">
           <div className="safe-top" />
           <div className="flex h-12 items-center gap-2 px-4">

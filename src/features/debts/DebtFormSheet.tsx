@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowDownLeft, ArrowUpRight, Banknote, CalendarDays, Package } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -7,6 +7,8 @@ import { Numpad } from '@/features/quick-add/Numpad'
 import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
 import { cn, formatVND, getTodayString, parseVNDInput, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
+import { isTextField, revealFieldInContainer } from '@/lib/focus'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import {
   DEBT_COLORS,
   addDays,
@@ -68,6 +70,18 @@ export function DebtFormSheet({
 
   const isEdit = !!editDebt
   const color = DEBT_COLORS[direction]
+  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(open)
+  const keyboardOpen = keyboardInset > 0
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const revealCleanup = useRef<(() => void) | null>(null)
+  useEffect(() => () => revealCleanup.current?.(), [])
+
+  // Keep the field being typed in visible above the keyboard
+  const handleFieldFocus = (e: FocusEvent) => {
+    if (!isTextField(e.target) || !scrollRef.current) return
+    revealCleanup.current?.()
+    revealCleanup.current = revealFieldInContainer(e.target, scrollRef.current)
+  }
 
   // Reset every time the sheet opens
   useEffect(() => {
@@ -145,13 +159,24 @@ export function DebtFormSheet({
   return (
     <>
       {/* The date picker lives outside the drawer: taps on it look like
-          "outside" taps to vaul, so ignore dismiss while it is open. */}
-      <Sheet open={open} onOpenChange={(o) => !o && picker === null && onClose()}>
+          "outside" taps to vaul, so ignore dismiss while it is open.
+          repositionInputs off: vaul's keyboard handling leaves the drawer
+          shrunk on iOS (see useKeyboardInset) */}
+      <Sheet
+        open={open}
+        onOpenChange={(o) => !o && picker === null && onClose()}
+        repositionInputs={false}
+      >
         <SheetContent
           side="bottom"
           showCloseButton
           className="flex flex-col overflow-hidden rounded-t-2xl bg-bg p-0"
-          style={{ maxHeight: '95dvh' }}
+          style={
+            keyboardOpen
+              ? // Keyboard open: sit right above it, scroll inside the visible area
+                { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
+              : { maxHeight: '95dvh' }
+          }
         >
           <SheetTitle className="px-4 pt-3 pb-3 text-[17px] font-bold text-text">
             {isEdit ? 'Sửa khoản nợ' : 'Ghi sổ nợ'}
@@ -160,7 +185,12 @@ export function DebtFormSheet({
             Ghi lại khoản cho mượn hoặc đi mượn, tách riêng khỏi chi tiêu hằng ngày
           </SheetDescription>
 
-          <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div
+            ref={scrollRef}
+            onFocus={handleFieldFocus}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
             <div className="flex flex-col gap-4 px-4 pb-4">
               {/* Direction */}
               <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
@@ -399,9 +429,14 @@ export function DebtFormSheet({
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="shrink-0 border-t border-border/60 bg-bg px-4 pt-3 pb-safe">
-            {kind === 'money' ? (
+          {/* Footer. While a text field has the keyboard, the numpad is hidden
+              so the field stays visible; the keyboard's Done key brings it back. */}
+          <div className={cn('shrink-0 border-t border-border/60 bg-bg px-4 pt-3', !keyboardOpen && 'pb-safe')}>
+            {kind === 'money' && keyboardOpen ? (
+              <p className="pb-3 text-center text-[12px] text-text-hint">
+                Bấm <span className="font-semibold text-text-muted">Xong</span> trên bàn phím để nhập số tiền
+              </p>
+            ) : kind === 'money' ? (
               <div className="pb-3">
                 <Numpad
                   onDigit={appendDigit}

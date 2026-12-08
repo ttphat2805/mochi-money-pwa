@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   CalendarDays,
@@ -17,6 +17,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
 import { cn, formatShort, formatVND, getTodayString, parseVNDInput, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
+import { isTextField, revealFieldInContainer } from '@/lib/focus'
+import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import {
   DEBT_COLORS,
   DEBT_LABELS,
@@ -43,14 +45,22 @@ export function DebtDetailSheet({ view, onClose, onEdit, onDelete, onOpenPerson 
   // (adjusting state during render, per React docs — no effect needed)
   const [shown, setShown] = useState<DebtView | null>(view)
   if (view && view !== shown) setShown(view)
+  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(!!view)
 
   return (
-    <Sheet open={!!view} onOpenChange={(o) => !o && !nestedOpen && onClose()}>
+    // repositionInputs off: vaul's keyboard handling leaves the drawer
+    // shrunk on iOS (see useKeyboardInset)
+    <Sheet open={!!view} onOpenChange={(o) => !o && !nestedOpen && onClose()} repositionInputs={false}>
       <SheetContent
         side="bottom"
         showCloseButton
         className="flex flex-col overflow-hidden rounded-t-2xl bg-bg p-0"
-        style={{ maxHeight: '92dvh' }}
+        style={
+          keyboardInset > 0
+            ? // Keyboard open: sit right above it so the payment field stays visible
+              { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
+            : { maxHeight: '92dvh' }
+        }
       >
         {/* key resets local UI state (e.g. open pay form) when switching debts */}
         {shown && (
@@ -87,6 +97,16 @@ function DetailBody({
   const isSettled = !!debt.settledAt
   const paidPct = isMoney && debt.amount > 0 ? Math.min(100, (paid / debt.amount) * 100) : 0
   const [payOpen, setPayOpen] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const revealCleanup = useRef<(() => void) | null>(null)
+  useEffect(() => () => revealCleanup.current?.(), [])
+
+  // Keep the payment field visible above the keyboard
+  const handleFieldFocus = (e: FocusEvent) => {
+    if (!isTextField(e.target) || !scrollRef.current) return
+    revealCleanup.current?.()
+    revealCleanup.current = revealFieldInContainer(e.target, scrollRef.current)
+  }
 
   const handleShare = async () => {
     triggerHaptic('light')
@@ -112,7 +132,12 @@ function DetailBody({
       </SheetTitle>
       <SheetDescription className="sr-only">Chi tiết khoản nợ</SheetDescription>
 
-      <div className="flex-1 overflow-y-auto pb-safe" style={{ WebkitOverflowScrolling: 'touch' }}>
+      <div
+        ref={scrollRef}
+        onFocus={handleFieldFocus}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-safe"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+      >
         {/* Header */}
         <button
           type="button"
