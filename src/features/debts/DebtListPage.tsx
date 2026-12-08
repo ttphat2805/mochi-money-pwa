@@ -110,8 +110,9 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
             <DebtSummaryCard totals={totals} />
           </motion.div>
 
-          {/* Sticky: search + tabs */}
-          <div className="sticky top-0 z-10 bg-bg/90 px-4 pt-4 pb-3 backdrop-blur-md">
+          {/* Sticky: search + tabs. Opaque so list text never shows through
+              (backdrop-blur is weak or disabled on some phones). */}
+          <div className="sticky top-0 z-20 border-b border-border/40 bg-bg px-4 pt-4 pb-3">
             {hasAnyDebt && (
               <div className="relative mb-3">
                 <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-hint" />

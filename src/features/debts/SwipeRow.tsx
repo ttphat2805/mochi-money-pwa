@@ -47,7 +47,9 @@ export function SwipeRow({
   }
 
   return (
-    <div className="relative overflow-hidden">
+    // isolate: keeps the row's z-10 local, so rows never paint over the
+    // sticky search/tabs bar while the list scrolls under it
+    <div className="relative isolate overflow-hidden">
       {/* Actions underneath */}
       <motion.div
         className="absolute inset-y-0 right-0 flex"
