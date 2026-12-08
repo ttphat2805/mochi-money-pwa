@@ -64,18 +64,21 @@ self.addEventListener('message', (event) => {
 
   // App sends back notification data
   if (data.type === 'NOTIFICATION_DATA') {
-    const { enabled, hour, recurringCount, lastNotifiedDate } = data as {
+    const { enabled, hour, recurringCount, lastNotifiedDate, today: appToday } = data as {
       enabled: boolean
       hour: number
       recurringCount: number
       lastNotifiedDate: string
+      today?: string
     }
 
     if (!enabled) return
     if (!recurringCount || recurringCount === 0) return
 
     const now = new Date()
-    const today = now.toISOString().split('T')[0]
+    // Prefer the app's local date: toISOString() is UTC, which before 7:00
+    // in Vietnam is still "yesterday" and broke the once-per-day check.
+    const today = appToday ?? now.toISOString().split('T')[0]
 
     if (lastNotifiedDate === today) return    // already sent today
     if (now.getHours() < hour) return         // not time yet
@@ -101,6 +104,48 @@ self.addEventListener('message', (event) => {
       }
     })
   }
+})
+
+// ── Debt due reminder ──────────────────────────────────────────
+// The app answers GET_NOTIFICATION_DATA with a second message carrying
+// overdue / due-today debt counts. At most one debt notification per day.
+
+self.addEventListener('message', (event) => {
+  const data = event.data as Record<string, unknown> | null
+  if (!data || data.type !== 'DEBT_NOTIFICATION_DATA') return
+
+  const { hour, today, lastNotifiedDate, overdue, dueToday, names } = data as {
+    hour: number
+    today: string // app-side 'YYYY-MM-DD' (Asia/Ho_Chi_Minh)
+    lastNotifiedDate: string
+    overdue: number
+    dueToday: number
+    names: string[]
+  }
+
+  if (!overdue && !dueToday) return
+  if (lastNotifiedDate === today) return
+  if (new Date().getHours() < hour) return
+
+  const parts = [
+    overdue ? `${overdue} khoản quá hạn` : '',
+    dueToday ? `${dueToday} khoản đến hạn hôm nay` : '',
+  ].filter(Boolean)
+  const who = names.length ? ` · ${names.join(', ')}` : ''
+
+  void self.registration.showNotification('Sổ nợ 🤝', {
+    body: `${parts.join(', ')}${who}`,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: 'mochi-debt', // replaces previous — no spam
+    data: { url: '/' },
+  })
+
+  void self.clients.matchAll({ type: 'window' }).then((clients) => {
+    for (const client of clients) {
+      client.postMessage({ type: 'DEBT_NOTIFICATION_SENT', date: today })
+    }
+  })
 })
 
 // Start schedule loop when SW activates (e.g. after background install)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from 'sonner'
 import { db } from '@/lib/db'
@@ -8,6 +8,7 @@ import {
   saveNotificationSettings,
   startNotificationSchedule,
   setupSWMessageHandler,
+  setupDebtReminderHandler,
   isNotificationSupported,
   isStandaloneMode,
 } from '@/lib/notifications'
@@ -54,23 +55,8 @@ export function useNotifications() {
     typeof Notification !== 'undefined' ? Notification.permission : 'denied',
   )
 
+  // Shown in Settings; the SW bridge itself lives in useNotificationBridge
   const recurringCount = useUntouchedRecurringCount()
-
-  // Register SW message handler + start schedule if already enabled
-  useEffect(() => {
-    const cleanup = setupSWMessageHandler(() => recurringCount)
-    if (settings.enabled) {
-      void startNotificationSchedule()
-    }
-    return cleanup
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []) // only on mount — recurringCount updated via closure refresh
-
-  // Re-register handler when recurringCount changes (closure update)
-  useEffect(() => {
-    const cleanup = setupSWMessageHandler(() => recurringCount)
-    return cleanup
-  }, [recurringCount])
 
   const enable = useCallback(async () => {
     if (!isNotificationSupported()) {
@@ -126,4 +112,31 @@ export function useNotifications() {
     disable,
     setHour,
   }
+}
+
+// ── App-level SW bridge ───────────────────────────────────────
+
+/**
+ * Answers the service worker's reminder data requests from anywhere in the
+ * app. Mount once in App. (Previously the recurring handler was registered
+ * inside useNotifications, i.e. only while the Settings screen was open, so
+ * the daily reminder never fired from other screens.)
+ */
+export function useNotificationBridge(): void {
+  const recurringCount = useUntouchedRecurringCount()
+  // The SW asks every minute; read the latest count without re-registering
+  const countRef = useRef(recurringCount)
+  useEffect(() => {
+    countRef.current = recurringCount
+  }, [recurringCount])
+
+  useEffect(() => {
+    const cleanupRecurring = setupSWMessageHandler(() => countRef.current)
+    const cleanupDebt = setupDebtReminderHandler()
+    if (getNotificationSettings().enabled) void startNotificationSchedule()
+    return () => {
+      cleanupRecurring()
+      cleanupDebt()
+    }
+  }, [])
 }

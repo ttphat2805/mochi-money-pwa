@@ -33,6 +33,8 @@ const BudgetPage = lazy(() =>
 import { FixedExpenseListPage } from "@/features/fixed-expenses/FixedExpenseListPage";
 import { FinancialSettingsPage } from "@/features/settings/FinancialSettingsPage";
 import { CategoryListPage } from "@/features/settings/CategoryListPage";
+import { DebtListPage } from "@/features/debts/DebtListPage";
+import { DebtPersonPage } from "@/features/debts/DebtPersonPage";
 import { InstallBanner } from "@/components/InstallBanner";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { checkAndCreateFixedTransactions } from "@/hooks/useFixedExpenses";
@@ -46,6 +48,7 @@ import {
   hasLaunchParams,
   parseLaunchParams,
 } from "@/lib/launchParams";
+import { useNotificationBridge } from "@/hooks/useNotifications";
 
 // ── Navigation types ──────────────────────────────────────────
 
@@ -55,7 +58,9 @@ type Screen =
   | { id: "recurring" }
   | { id: "fixedExpenses" }
   | { id: "financialSettings" }
-  | { id: "categories" };
+  | { id: "categories" }
+  | { id: "debts" }
+  | { id: "debtPerson"; personKey: string };
 
 // ── App ───────────────────────────────────────────────────────
 
@@ -77,6 +82,9 @@ function App() {
   useEffect(() => {
     document.title = settings.appName;
   }, [settings.appName]);
+
+  // Reminders (recurring + debt due): answer the SW from any screen
+  useNotificationBridge();
 
   // ── Service worker update detection ──
   const {
@@ -202,6 +210,7 @@ function App() {
             onGoFixedExpenses={() => push({ id: "fixedExpenses" })}
             onGoFinancial={() => push({ id: "financialSettings" })}
             onGoCategories={() => push({ id: "categories" })}
+            onGoDebts={() => push({ id: "debts" })}
           />
         );
       case "recurring":
@@ -212,6 +221,15 @@ function App() {
         return <FinancialSettingsPage onBack={pop} />;
       case "categories":
         return <CategoryListPage onBack={pop} />;
+      case "debts":
+        return (
+          <DebtListPage
+            onBack={pop}
+            onOpenPerson={(personKey) => push({ id: "debtPerson", personKey })}
+          />
+        );
+      case "debtPerson":
+        return <DebtPersonPage personKey={current.personKey} onBack={pop} />;
       case "main":
         switch (current.tab) {
           case "home":
@@ -219,6 +237,7 @@ function App() {
               <HomePage
                 onNavigate={setTab}
                 onSettings={() => push({ id: "settings" })}
+                onOpenDebts={() => push({ id: "debts" })}
               />
             );
           case "budget":

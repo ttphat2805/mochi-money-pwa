@@ -7,6 +7,8 @@ import type {
   FixedExpense,
   FinancialSettings,
   ExtraIncome,
+  Debt,
+  DebtPayment,
 } from '@/types'
 
 /**
@@ -22,6 +24,8 @@ const db = new Dexie('ChiTieuDB') as Dexie & {
   fixedExpenses: EntityTable<FixedExpense, 'id'>
   settings: EntityTable<FinancialSettings, 'id'>
   extraIncomes: EntityTable<ExtraIncome, 'id'>
+  debts: EntityTable<Debt, 'id'>
+  debtPayments: EntityTable<DebtPayment, 'id'>
 }
 
 db.version(1).stores({
@@ -70,6 +74,13 @@ db.version(5).upgrade((tx) =>
     .toCollection()
     .modify((cat: BudgetCategory) => normalizeCategory(cat)),
 )
+
+// v6: debt book (Sổ nợ) — two new tables, fully separate from spending.
+// Existing tables are inherited unchanged.
+db.version(6).stores({
+  debts: '++id, direction, personName, deletedAt',
+  debtPayments: '++id, debtId',
+})
 
 export { db }
 

@@ -1,4 +1,4 @@
-import { House, LayoutGrid, Repeat, Wallet } from 'lucide-react'
+import { HandCoins, House, LayoutGrid, Repeat, Wallet } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { SettingsRow } from './SettingsRow'
 import { SectionLabel } from './SettingsHelpers'
@@ -12,10 +12,11 @@ interface SettingsPageProps {
   onGoFixedExpenses: () => void
   onGoFinancial: () => void
   onGoCategories: () => void
+  onGoDebts: () => void
 }
 
 
-export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFinancial, onGoCategories }: SettingsPageProps) {
+export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFinancial, onGoCategories, onGoDebts }: SettingsPageProps) {
   return (
     <div className="flex h-[100dvh] flex-col relative bg-bg">
       {/* Header with Robust Safe Area support */}
@@ -62,6 +63,12 @@ export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFin
         <SectionLabel>Chi phí cố định</SectionLabel>
         <div className="bg-card mx-4 rounded-xl overflow-hidden border border-border">
           <SettingsRow icon={<House size={18} className="text-text-muted" />} label="Chi phí cố định" sublabel="Tiền nhà, điện nước..." onTap={onGoFixedExpenses} />
+        </div>
+
+        {/* Sổ nợ */}
+        <SectionLabel>Sổ nợ</SectionLabel>
+        <div className="bg-card mx-4 rounded-xl overflow-hidden border border-border">
+          <SettingsRow icon={<HandCoins size={18} className="text-text-muted" />} label="Sổ nợ" sublabel="Cho mượn, đi mượn tiền & đồ" onTap={onGoDebts} />
         </div>
 
         {/* Dữ liệu */}

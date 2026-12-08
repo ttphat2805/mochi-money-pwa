@@ -8,6 +8,8 @@ import type {
   FixedExpense,
   FinancialSettings,
   ExtraIncome,
+  Debt,
+  DebtPayment,
 } from '@/types'
 
 // ── Types ──────────────────────────────────────────────────────
@@ -23,6 +25,9 @@ export interface BackupData {
     fixedExpenses: FixedExpense[]
     settings: FinancialSettings[]
     extraIncomes: ExtraIncome[]
+    /** Added with the debt book — absent in older backups */
+    debts?: Debt[]
+    debtPayments?: DebtPayment[]
   }
 }
 
@@ -59,6 +64,8 @@ async function buildBackupData(): Promise<BackupData> {
     fixedExpenses,
     settings,
     extraIncomes,
+    debts,
+    debtPayments,
   ] = await Promise.all([
     safeFetch(db.categories),
     safeFetch(db.transactions),
@@ -66,6 +73,8 @@ async function buildBackupData(): Promise<BackupData> {
     safeFetch(db.fixedExpenses),
     safeFetch(db.settings),
     safeFetch(db.extraIncomes),
+    safeFetch(db.debts),
+    safeFetch(db.debtPayments),
   ]) as [
     BudgetCategory[],
     Transaction[],
@@ -73,6 +82,8 @@ async function buildBackupData(): Promise<BackupData> {
     FixedExpense[],
     FinancialSettings[],
     ExtraIncome[],
+    Debt[],
+    DebtPayment[],
   ]
 
   return {
@@ -86,6 +97,8 @@ async function buildBackupData(): Promise<BackupData> {
       fixedExpenses,
       settings,
       extraIncomes,
+      debts,
+      debtPayments,
     },
   }
 }
@@ -213,6 +226,8 @@ export async function restoreBackup(
       db.fixedExpenses,
       db.settings,
       db.extraIncomes,
+      db.debts,
+      db.debtPayments,
     ],
     async () => {
       if (mode === 'replace') {
@@ -223,6 +238,8 @@ export async function restoreBackup(
           db.fixedExpenses.clear(),
           db.settings.clear(),
           db.extraIncomes.clear(),
+          db.debts.clear(),
+          db.debtPayments.clear(),
         ])
       }
 
@@ -237,6 +254,10 @@ export async function restoreBackup(
         db.settings.bulkPut(backup.data.settings),
         backup.data.extraIncomes.length
           ? db.extraIncomes.bulkPut(backup.data.extraIncomes)
+          : Promise.resolve([]),
+        backup.data.debts?.length ? db.debts.bulkPut(backup.data.debts) : Promise.resolve([]),
+        backup.data.debtPayments?.length
+          ? db.debtPayments.bulkPut(backup.data.debtPayments)
           : Promise.resolve([]),
       ])
     },
@@ -256,6 +277,8 @@ export async function clearAllData(): Promise<void> {
       db.fixedExpenses,
       db.settings,
       db.extraIncomes,
+      db.debts,
+      db.debtPayments,
     ],
     async () => {
       await Promise.all([
@@ -265,6 +288,8 @@ export async function clearAllData(): Promise<void> {
         db.fixedExpenses.clear(),
         db.settings.clear(),
         db.extraIncomes.clear(),
+        db.debts.clear(),
+        db.debtPayments.clear(),
       ])
     },
   )

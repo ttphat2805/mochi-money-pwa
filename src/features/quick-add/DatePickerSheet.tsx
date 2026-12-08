@@ -15,6 +15,15 @@ interface DatePickerSheetProps {
   /** Called with 'YYYY-MM-DD'. Parent is responsible for closing via setDatePickerOpen(false). */
   onConfirm: (date: string) => void;
   initialDate?: string;
+  /**
+   * 'past' (default): spending-style shortcuts (hôm qua, 2 ngày trước…).
+   * 'calendar': calendar only — for picking future dates such as a due date.
+   */
+  variant?: "past" | "calendar";
+  /** Days before this 'YYYY-MM-DD' are disabled */
+  minDate?: string;
+  /** Header label above the selected date (default "Ngày đã chọn") */
+  label?: string;
 }
 
 const SHORTCUTS: { key: DateShortcut; label: string }[] = [
@@ -35,7 +44,11 @@ export function DatePickerSheet({
   onClose,
   onConfirm,
   initialDate,
+  variant = "past",
+  minDate,
+  label = "Ngày đã chọn",
 }: DatePickerSheetProps) {
+  const calendarOnly = variant === "calendar";
   const picker = useDatePicker(initialDate);
   const [mounted, setMounted] = useState(false);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
@@ -83,7 +96,7 @@ export function DatePickerSheet({
       {/* Backdrop — tap to dismiss */}
       <div
         onClick={onClose}
-        className="fixed inset-0 z-60 bg-black/40 transition-opacity duration-200"
+        className="fixed inset-0 z-60 bg-black/45 backdrop-blur-[2px] transition-opacity duration-300 ease-out"
         style={{
           opacity: open ? 1 : 0,
           pointerEvents: open ? "auto" : "none",
@@ -93,7 +106,7 @@ export function DatePickerSheet({
 
       {/* Panel — slides up from bottom */}
       <div
-        className="bg-bg fixed inset-x-0 bottom-0 z-70 w-full max-w-[480px] mx-auto rounded-t-2xl shadow-xl transition-transform duration-300 ease-out"
+        className="bg-bg fixed inset-x-0 bottom-0 z-70 w-full max-w-[480px] mx-auto rounded-t-2xl shadow-xl transition-transform duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform"
         style={{
           transform: open ? "translateY(0)" : "translateY(100%)",
           paddingBottom: "env(safe-area-inset-bottom)",
@@ -111,6 +124,7 @@ export function DatePickerSheet({
 
         <div className="flex flex-col gap-3 px-4">
           {/* Quick shortcut chips */}
+          {!calendarOnly && (
           <div 
             className="flex gap-2 overflow-x-auto pb-1.5 pt-1 -mx-4 px-4 scrollbar-hide touch-pan-x snap-x"
             onTouchMove={(e) => e.stopPropagation()}
@@ -131,11 +145,12 @@ export function DatePickerSheet({
               </button>
             ))}
           </div>
+          )}
 
           {/* Selected date display box */}
           <div className="rounded-xl border border-accent/20 bg-accent-bg px-4 py-3">
             <span className="text-text-muted text-[11px] font-medium uppercase tracking-[1px]">
-              Ngày đã chọn
+              {label}
             </span>
             <p className="text-accent-dark mt-0.5 text-[14px] font-semibold">
               {formatDateLabel(picker.selectedDate)}
@@ -144,10 +159,10 @@ export function DatePickerSheet({
 
           {/* Calendar grid — animated expand */}
           <div
-            className="overflow-hidden transition-all duration-300 ease-in-out"
+            className="overflow-hidden transition-[max-height,opacity] duration-[400ms] ease-[cubic-bezier(0.32,0.72,0,1)]"
             style={{
-              maxHeight: picker.showCalendar ? "380px" : "0px",
-              opacity: picker.showCalendar ? 1 : 0,
+              maxHeight: calendarOnly || picker.showCalendar ? "380px" : "0px",
+              opacity: calendarOnly || picker.showCalendar ? 1 : 0,
             }}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
@@ -157,7 +172,7 @@ export function DatePickerSheet({
               <button
                 type="button"
                 onClick={picker.prevMonth}
-                className="bg-surface active:bg-surface2 flex size-8 items-center justify-center rounded-full transition-colors"
+                className="!min-h-0 bg-surface active:bg-surface2 flex size-8 items-center justify-center rounded-full transition-colors"
                 aria-label="Tháng trước"
               >
                 <ChevronLeft className="size-4" />
@@ -166,7 +181,7 @@ export function DatePickerSheet({
               <button
                 type="button"
                 onClick={picker.nextMonth}
-                className="bg-surface active:bg-surface2 flex size-8 items-center justify-center rounded-full transition-colors"
+                className="!min-h-0 bg-surface active:bg-surface2 flex size-8 items-center justify-center rounded-full transition-colors"
                 aria-label="Tháng sau"
               >
                 <ChevronRight className="size-4" />
@@ -195,14 +210,14 @@ export function DatePickerSheet({
                     <button
                       key={cell.date}
                       type="button"
-                      disabled={!cell.isCurrentMonth}
+                      disabled={!cell.isCurrentMonth || (!!minDate && cell.date < minDate)}
                       onClick={() => picker.selectDay(cell.date)}
                       className={`relative mx-auto flex aspect-square w-full max-w-[40px] items-center justify-center rounded-full text-[13px] transition-colors ${
                         cell.isSelected
                           ? "bg-accent font-semibold text-white"
                           : cell.isToday && cell.isCurrentMonth
                             ? "font-semibold text-accent active:bg-surface"
-                            : !cell.isCurrentMonth
+                            : !cell.isCurrentMonth || (!!minDate && cell.date < minDate)
                                 ? "pointer-events-none text-text-hint opacity-30"
                                 : "text-text active:bg-surface"
                       }`}

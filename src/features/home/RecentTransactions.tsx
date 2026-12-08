@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import { cn, formatVND, getVietnameseDateLabel, sumSpent, tint } from '@/lib/utils'
 import { CategoryFilterChips } from '@/components/CategoryFilterChips'
 import { NoteBadge } from '@/components/NoteBadge'
@@ -8,7 +8,7 @@ import { TransactionSearchSheet } from '@/features/transactions/TransactionSearc
 import { softDeleteWithUndo } from '@/features/transactions/softDeleteWithUndo'
 import type { HomeData } from '@/hooks/useHomeData'
 import type { BudgetCategory, Transaction } from '@/types'
-import { motion, useMotionValue, useTransform, animate, type PanInfo, AnimatePresence } from 'framer-motion'
+import { motion, useMotionValue, useTransform, animate, type PanInfo } from 'framer-motion'
 import { Trash, ChevronRight, ReceiptText, Search } from 'lucide-react'
 import { CategoryIcon } from '@/components/CategoryIcon'
 import { triggerHaptic } from '@/lib/haptic'
@@ -235,7 +235,8 @@ const TransactionRow = React.memo(({
   }, [tx.createdAt])
 
   const x = useMotionValue(0)
-  const [hasDragged, setHasDragged] = useState(false)
+  // Ref, not state: the click fires right after dragEnd, before a re-render
+  const draggedRef = useRef(false)
   const [isDeleting, setIsDeleting] = useState(false)
   // Swiped open → delete button exposed and tappable
   const [isOpen, setIsOpen] = useState(false)
@@ -266,10 +267,8 @@ const TransactionRow = React.memo(({
   }, [isOpen, tx.id, tx.amount, x])
 
   const handleDragEnd = useCallback((_: unknown, info: PanInfo) => {
-    if (Math.abs(info.offset.x) > 5) {
-      setHasDragged(true)
-      setTimeout(() => setHasDragged(false), 50)
-    }
+    // Let the click that follows this drag be ignored, then re-arm
+    if (draggedRef.current) setTimeout(() => { draggedRef.current = false }, 50)
     if (info.offset.x < -60 || info.velocity.x < -400) {
       setIsOpen(true)
       animate(x, SWIPE_OPEN_X, { type: 'spring', bounce: 0, duration: 0.3 })
@@ -279,15 +278,27 @@ const TransactionRow = React.memo(({
     }
   }, [x, close])
 
+  const handleDragStart = useCallback(() => {
+    draggedRef.current = true
+  }, [])
+
+  // One-time discovery hint: nudge the row to peek at the delete action
+  // (no text overlay — it used to cover the amount)
+  React.useEffect(() => {
+    if (!showSwipeHint) return
+    const controls = animate(x, [0, -48, -48, 0], { duration: 1.3, delay: 0.6, times: [0, 0.3, 0.6, 1] })
+    return () => controls.stop()
+  }, [showSwipeHint, x])
+
   const handleRowClick = useCallback(() => {
-    if (hasDragged) return
+    if (draggedRef.current) return
     // Tapping an open row closes it instead of opening the detail sheet
     if (isOpen) {
       close()
       return
     }
     onSelect(tx)
-  }, [hasDragged, isOpen, close, onSelect, tx])
+  }, [isOpen, close, onSelect, tx])
 
   if (isDeleting) return null
 
@@ -326,6 +337,7 @@ const TransactionRow = React.memo(({
         dragConstraints={{ left: SWIPE_OPEN_X, right: 0 }}
         dragElastic={0.05}
         style={{ x }}
+        onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onClick={handleRowClick}
         whileTap={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
@@ -370,27 +382,6 @@ const TransactionRow = React.memo(({
         </div>
       </motion.button>
 
-      {/* One-time swipe-to-delete discovery hint */}
-      <AnimatePresence>
-        {showSwipeHint && (
-          <motion.div
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 10 }}
-            transition={{ delay: 0.5, duration: 0.3 }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 z-30 flex items-center gap-1 pointer-events-none"
-          >
-            <span className="text-[10px] font-bold text-danger/70">Vuốt ← xóa</span>
-            <motion.span
-              animate={{ x: [-3, -8, -3] }}
-              transition={{ repeat: 2, duration: 1 }}
-              className="text-danger/60"
-            >
-              ←
-            </motion.span>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   )
 })

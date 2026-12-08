@@ -14,11 +14,12 @@ npm install        # .npmrc sets legacy-peer-deps=true
 npm run dev        # Vite dev server → http://localhost:5173 (SW enabled in dev)
 npm run build      # tsc -b && vite build → dist/
 npm run lint       # ESLint (flat config)
+npm test           # Vitest unit tests (src/**/*.test.ts)
 npm run preview    # serve the production build
 ```
 
-There is no test suite. Before finishing a change, run `npm run lint` and `npm run build`
-(the build is the type check).
+Unit tests cover pure helpers only (e.g. `src/lib/debt.test.ts`). Before finishing a change, run
+`npm test`, `npm run lint` and `npm run build` (the build is the type check).
 
 ## Stack
 
@@ -38,7 +39,7 @@ src/
   sw.ts            # custom service worker: precache + daily recurring reminder notifications
   components/      # shared UI; components/ui = shadcn primitives
   features/<name>/ # screens & feature components (home, quick-add, calendar, dashboard,
-                   #   recurring, fixed-expenses, settings, transactions)
+                   #   recurring, fixed-expenses, settings, transactions, debts)
   hooks/           # data hooks (mostly useLiveQuery over Dexie) and UI hooks
   stores/          # Zustand stores (app UI state, CRUD wrappers over Dexie)
   lib/             # db, utils, backup/export, notifications, personalization, launch params
@@ -66,6 +67,8 @@ src/
   must exclude `deletedAt` rows.
 - `isNote: true` transactions are kept in history but **excluded from all totals** (budget,
   calendar heatmap, dashboard). Use `sumSpent()` or filter `!tx.isNote`.
+- The debt book (`debts`, `debtPayments`, `features/debts`) is **separate from spending**: it is
+  never counted in transactions, budgets, calendar or dashboard totals.
 - If you add a table or field, update backup/restore (`lib/backup.ts`, `lib/data-export.ts`) too.
 - Small preferences live in `localStorage` (`active-tab`, `personalization`,
   `install-banner-dismissed`, notification settings).

@@ -179,3 +179,48 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { icon: 'beer', name: 'Nhậu' },
   { icon: 'package', name: 'Khác' },
 ] as const
+
+/* ───────────────────────────────────────────
+   Debt book (Sổ nợ) — fully separate from spending.
+   Nothing here is ever counted in transactions, budgets or stats.
+   ─────────────────────────────────────────── */
+
+/** 'lend' = someone owes me · 'borrow' = I owe someone */
+export type DebtDirection = 'lend' | 'borrow'
+
+/** What changed hands: money, or a physical item (charger, book…) */
+export type DebtKind = 'money' | 'item'
+
+export interface Debt {
+  id?: number
+  direction: DebtDirection
+  kind: DebtKind
+  /** Display name as typed; grouping uses normalizePersonName() */
+  personName: string
+  /** Short label — required for items ("Sạc MacBook"), optional for money */
+  title?: string
+  /** VND. For items this is an optional estimated value (0 = unknown) */
+  amount: number
+  /** 'YYYY-MM-DD' — when the lending/borrowing happened */
+  date: string
+  /** 'YYYY-MM-DD' — optional due date */
+  dueDate?: string
+  note?: string
+  /** ISO timestamp — non-null means fully settled / item returned */
+  settledAt?: string | null
+  createdAt: string
+  /** Soft delete marker — hard-deleted once the undo window closes */
+  deletedAt?: string | null
+}
+
+/** One (partial) repayment against a money debt */
+export interface DebtPayment {
+  id?: number
+  debtId: number
+  /** VND, always > 0 */
+  amount: number
+  /** 'YYYY-MM-DD' */
+  date: string
+  note?: string
+  createdAt: string
+}

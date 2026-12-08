@@ -63,8 +63,8 @@ export function NotificationSettings() {
           label="Nhắc chi tiêu hằng ngày"
           sublabel={
             enabled
-              ? `Nhắc lúc ${hour}:00 mỗi sáng`
-              : 'Nhắc xác nhận recurring'
+              ? `Nhắc lúc ${hour}:00 · recurring & hạn trả nợ`
+              : 'Nhắc xác nhận recurring & hạn trả nợ'
           }
           rightSlot={
             <Switch

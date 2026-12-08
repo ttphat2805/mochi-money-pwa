@@ -21,6 +21,8 @@ interface NumpadProps {
   canConfirm: boolean
   isSaving: boolean
   isNote?: boolean
+  /** Overrides the confirm button color (e.g. debt direction color) */
+  confirmColor?: string
 }
 
 const KEYS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
@@ -50,9 +52,10 @@ export function Numpad({
   canConfirm,
   isSaving,
   isNote,
+  confirmColor,
 }: NumpadProps) {
   const { settings } = usePersonalization()
-  const accent = isNote ? '#0EA5E9' : settings.accentColor
+  const accent = confirmColor ?? (isNote ? '#0EA5E9' : settings.accentColor)
 
   // Chip priority: expand typed digits → usual amounts for this category → +K shortcuts
   const typedSuggestions = onSetAmount ? getAmountSuggestions(amount) : []

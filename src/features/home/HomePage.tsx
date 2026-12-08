@@ -11,13 +11,15 @@ import { HomeSkeleton } from "./HomeSkeleton";
 import { PiggyBank } from "lucide-react";
 import * as React from "react";
 import { useAppStore } from "@/stores/appStore";
+import { DebtHomeCard } from "@/features/debts/DebtHomeCard";
 
 interface HomePageProps {
   onNavigate: (tab: TabKey) => void;
   onSettings: () => void;
+  onOpenDebts: () => void;
 }
 
-export function HomePage({ onNavigate, onSettings }: HomePageProps) {
+export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps) {
   const home = useHomeData();
   const { openQuickAdd } = useAppStore();
   const showSkeleton = useShouldShowSkeleton(home.isLoading);
@@ -67,6 +69,10 @@ export function HomePage({ onNavigate, onSettings }: HomePageProps) {
               <span className="text-[18px]">+</span>
               Ghi chi tiêu đầu tiên
             </button>
+            {/* Debt book works without any spending data */}
+            <div className="mt-8 w-[calc(100%+2rem)] text-left">
+              <DebtHomeCard onOpen={onOpenDebts} />
+            </div>
           </div>
         ) : (
           <motion.div
@@ -78,8 +84,13 @@ export function HomePage({ onNavigate, onSettings }: HomePageProps) {
             {/* Hero: remaining budget + today spend + daily allowance */}
             {renderHero}
 
-            {/* Per-category budget alerts (≥80% of limit) */}
-            <BudgetWarnings warnings={home.categoryWarnings} />
+            {/* Budget warnings (dismissible) + debt book entry.
+                One block without gap: when every warning is closed,
+                no empty spacing is left behind. */}
+            <div className="flex flex-col">
+              <BudgetWarnings warnings={home.categoryWarnings} />
+              <DebtHomeCard onOpen={onOpenDebts} />
+            </div>
 
             {/* Recurring items for today */}
             {(!home.hasAnyRecurring || home.recurringItems.length > 0) && (

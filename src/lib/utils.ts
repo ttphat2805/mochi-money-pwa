@@ -23,12 +23,14 @@ export function formatVND(amount: number): string {
  * Lives here (not in the component file) so Radix/vaul `asChild` closers can
  * import it without breaking react-refresh's only-export-components rule.
  *
- * - `min-h-0` defeats the global `button { min-height: 44px }` rule that
- *   otherwise stretches small circles into vertical pills.
+ * - `!min-h-0` defeats the global `button { min-height: 44px }` rule that
+ *   otherwise stretches small circles into vertical pills. It must be
+ *   `!important`: that rule is unlayered CSS, which beats any Tailwind
+ *   utility (utilities live in a cascade layer) regardless of specificity.
  * - The ::after ring silently restores a ≥44px tap area around the circle.
  */
 export const closeButtonClass = cn(
-  'relative min-h-0 rounded-full bg-white/8 border border-white/10',
+  'relative !min-h-0 rounded-full bg-white/8 border border-white/10',
   'flex items-center justify-center shrink-0 text-text',
   'transition-all active:scale-95 active:bg-white/15',
   'after:absolute after:-inset-2 after:content-[""]',
