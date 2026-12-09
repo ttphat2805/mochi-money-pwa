@@ -5,6 +5,7 @@ import { triggerHaptic } from '@/lib/haptic'
 import { useAppStore } from '@/stores/appStore'
 import { CalendarGrid } from './CalendarGrid'
 import { MonthSummary } from './MonthSummary'
+import { MonthTransactionList } from './MonthTransactionList'
 import { DayDetailPanel } from './DayDetailPanel'
 import { useShouldShowSkeleton } from '@/hooks/useShouldShowSkeleton'
 import { CalendarSkeleton } from './CalendarSkeleton'
@@ -22,6 +23,9 @@ export function CalendarPage() {
   const accent = settings.accentColor
   const panelRef = useRef<HTMLDivElement>(null)
   const { streak, noSpendDays } = useCalendarStreaks(cal.calendarDays, cal.dailyTotals, cal.today)
+  // Leaf badges only on the current month: in past months nearly every day
+  // qualifies and the grid turns into noise (the count row still shows it).
+  const showLeaves = cal.dataMonthKey === cal.today.slice(0, 7)
 
   // "Hôm nay" is only useful when we're not already looking at today
   const isViewingToday =
@@ -170,7 +174,7 @@ export function CalendarPage() {
                 monthKey={cal.viewMonthKey}
                 slideDir={slideDir}
                 accent={accent}
-                noSpendDays={noSpendDays}
+                noSpendDays={showLeaves ? noSpendDays : undefined}
               />
 
               {/* Streak + no-spend row — hidden when there's nothing to celebrate */}
@@ -179,7 +183,7 @@ export function CalendarPage() {
                   <div className="glass rounded-[20px] px-4 py-2.5 flex items-center justify-between gap-3">
                     {streak > 0 && (
                       <span className="flex items-center gap-1.5 text-[12px] font-bold text-text">
-                        <Flame size={14} strokeWidth={2.5} className="text-orange-400" />
+                        <Flame size={14} strokeWidth={2.5} className="text-warning" />
                         Chuỗi ghi chép: <span className="font-num">{streak}</span> ngày
                       </span>
                     )}
@@ -238,6 +242,25 @@ export function CalendarPage() {
               >
                 <MonthSummary stats={cal.monthStats} />
               </motion.div>
+
+              {/* No day selected → the whole month's spending, grouped by day.
+                  Keyed by month so "Xem thêm" collapses again on month change. */}
+              {!cal.selectedDay && (
+                <motion.div
+                  key={`list-${cal.dataMonthKey}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.08, duration: 0.22 }}
+                >
+                  <MonthTransactionList
+                    transactions={cal.monthTxsWithCategory}
+                    today={cal.today}
+                    onSelectDay={(date) => {
+                      cal.setSelectedDay(date)
+                    }}
+                  />
+                </motion.div>
+              )}
             </>
           )}
         </div>

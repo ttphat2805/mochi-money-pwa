@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db'
-import { getCurrentMonthString, getDaysInMonth, getLast6Months, getMonthLabel, getLast7Days, getShortWeekday, getTodayString } from '@/lib/utils'
+import { getCurrentMonthString, getLast6Months, getMonthLabel, getLast7Days, getShortWeekday, getTodayString } from '@/lib/utils'
 import { getMonthlyBudget } from '@/lib/budget'
+import { getPrevMonthKey, samePeriodLastMonth, sumByCategory } from '@/lib/compare'
 import { useCategoryStore } from '@/stores/categoryStore'
 import type { BudgetCategory, FinancialSettings, Transaction } from '@/types'
-
-function getPrevMonthKey(monthKey: string): string {
-  const [y, m] = monthKey.split('-').map(Number)
-  if (m === 1) return `${y - 1}-12`
-  return `${y}-${String(m - 1).padStart(2, '0')}`
-}
 
 function getLast4Months(currentMonthKey: string): string[] {
   const months: string[] = [currentMonthKey]
@@ -24,6 +19,12 @@ function getLast4Months(currentMonthKey: string): string[] {
 
 export interface DonutSlice {
   name: string; value: number; color: string; icon: string; pct: number
+  /** Same category, last month's same period (absent for merged slices) */
+  categoryId?: number; prevValue?: number
+}
+/** Spent last month by this point, nothing yet this month */
+export interface SkippedCategory {
+  category: BudgetCategory; prevValue: number
 }
 export interface BarMonthDatum {
   monthLabel: string; monthKey: string; total: number
@@ -95,15 +96,47 @@ export function useDashboard() {
 
 
 
+  // Last month, same period (day 1 … min(today, last month's length)), per
+  // category — month-to-date is compared like for like, never with a full month
+  const todayStr = getTodayString()
+  const lastPeriod = samePeriodLastMonth(todayStr)
+  const lastPeriodTotalsRaw = useLiveQuery(
+    async () =>
+      sumByCategory(
+        await db.transactions.where('date').between(lastPeriod.from, lastPeriod.to, true, true).toArray(),
+      ),
+    [lastPeriod.from, lastPeriod.to],
+  )
+  const lastPeriodTotals = useMemo(() => lastPeriodTotalsRaw ?? new Map<number, number>(), [lastPeriodTotalsRaw])
+  const lastMonthSamePeriodTotal = useMemo(
+    () => [...lastPeriodTotals.values()].reduce((s, v) => s + v, 0),
+    [lastPeriodTotals],
+  )
+
   const donutData = useMemo<DonutSlice[]>(
     () =>
       [...categoryTotals.entries()]
         .map(([catId, total]) => {
           const cat = catMap.get(catId)
-          return { name: cat?.name ?? '?', value: total, color: cat?.color ?? '#94A3B8', icon: cat?.icon ?? 'package', pct: monthTotal > 0 ? Math.round((total / monthTotal) * 100) : 0 }
+          return {
+            name: cat?.name ?? '?', value: total, color: cat?.color ?? '#94A3B8', icon: cat?.icon ?? 'package',
+            pct: monthTotal > 0 ? Math.round((total / monthTotal) * 100) : 0,
+            categoryId: catId, prevValue: lastPeriodTotals.get(catId) ?? 0,
+          }
         })
         .sort((a, b) => b.value - a.value),
-    [categoryTotals, monthTotal, catMap],
+    [categoryTotals, monthTotal, catMap, lastPeriodTotals],
+  )
+
+  // Categories with spending by this day last month but none yet this month
+  // (e.g. "no nights out so far") — the donut can't show them
+  const skippedCategories = useMemo<SkippedCategory[]>(
+    () =>
+      [...lastPeriodTotals.entries()]
+        .filter(([catId, prev]) => prev > 0 && !categoryTotals.has(catId) && catMap.has(catId))
+        .map(([catId, prevValue]) => ({ category: catMap.get(catId)!, prevValue }))
+        .sort((a, b) => b.prevValue - a.prevValue),
+    [lastPeriodTotals, categoryTotals, catMap],
   )
 
   const topCategories = useMemo<TopCategoryItem[]>(
@@ -161,7 +194,6 @@ export function useDashboard() {
 
   // Last 7 days bar data
   const last7DaysKeys = useMemo(() => getLast7Days(), [])
-  const todayStr = getTodayString()
 
   const weeklyBarData = useLiveQuery<BarWeekDatum[]>(
     async () => {
@@ -184,26 +216,6 @@ export function useDashboard() {
     [last7DaysKeys, todayStr],
   ) ?? []
 
-  // Last month, same period (day 1 … min(today, last month's length)), so
-  // month-to-date is compared like for like instead of against a full month
-  const todayDay = Number(todayStr.slice(8, 10))
-  const prevMonthKey = getPrevMonthKey(currentMonthKey)
-  const lastMonthSamePeriodEnd = useMemo(() => {
-    const [py, pm] = prevMonthKey.split('-').map(Number)
-    const endDay = Math.min(todayDay, getDaysInMonth(py, pm))
-    return `${prevMonthKey}-${String(endDay).padStart(2, '0')}`
-  }, [prevMonthKey, todayDay])
-
-  const lastMonthSamePeriodRaw = useLiveQuery(
-    async () => {
-      const txs = await db.transactions
-        .where('date').between(prevMonthKey + '-01', lastMonthSamePeriodEnd, true, true)
-        .filter((tx) => !tx.deletedAt && !tx.isNote).toArray()
-      return txs.reduce((s, t) => s + t.amount, 0)
-    },
-    [prevMonthKey, lastMonthSamePeriodEnd],
-  )
-
   const settings = settingsRaw ?? null
   const monthlyBudget = useMemo(
     () => getMonthlyBudget({ income: settings?.income, extraIncome, savingTarget: settings?.savingTarget }),
@@ -222,14 +234,14 @@ export function useDashboard() {
     extraIncome, monthlyBudget,
     categoryTotals, donutData, topCategories,
     barData, last4MonthsBar, lastMonthTotal, weeklyBarData,
-    lastMonthSamePeriodTotal: lastMonthSamePeriodRaw ?? 0,
+    lastMonthSamePeriodTotal, lastPeriodEndDay: lastPeriod.endDay, skippedCategories,
     selectedTrendCatIds, setSelectedTrendCatIds,
     // Everything the Overview renders up-front (raw live-query results)
     isLoading:
       settingsRaw === undefined ||
       extraIncomeRaw === undefined ||
       monthTxsRaw === undefined ||
-      lastMonthSamePeriodRaw === undefined ||
+      lastPeriodTotalsRaw === undefined ||
       last4MonthsBarRaw === undefined,
   }
 }

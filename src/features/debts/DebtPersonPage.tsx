@@ -137,7 +137,7 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
                 />
                 {data.offsetAmount > 0 && (
                   <QuickAction
-                    color="#60A5FA"
+                    color="var(--color-info)"
                     icon={<ArrowLeftRight size={16} strokeWidth={2.5} />}
                     label={`Bù trừ ${formatShort(data.offsetAmount)}`}
                     onClick={() => setOffsetOpen(true)}
@@ -145,7 +145,7 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
                 )}
                 {hasLendOpen && (
                   <QuickAction
-                    color="#F472B6"
+                    color="var(--color-borrow)"
                     icon={<MessageCircleHeart size={16} />}
                     label="Nhắc khéo"
                     onClick={handleRemind}
@@ -175,7 +175,7 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
                           onClick={() => sheets.openDetail(v)}
                           className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface2 ${i > 0 ? 'border-t border-border' : ''}`}
                         >
-                          <KindIcon kind={v.debt.kind} color="#94A3B8" />
+                          <KindIcon kind={v.debt.kind} color="var(--color-text-muted)" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[13px] font-semibold text-text-muted">
                               {v.debt.kind === 'item' ? getDebtSubject(v.debt) : v.debt.title || 'Tiền'}

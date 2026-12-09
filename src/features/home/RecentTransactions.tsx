@@ -139,7 +139,7 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
               <button
                 type="button"
                 onClick={onViewAll}
-                className={cn(hitAreaY, 'flex items-center gap-0.5 h-7 pl-3 pr-2 rounded-full bg-white/6 text-[12px] text-accent-dark font-semibold active:opacity-60 transition-opacity')}
+                className={cn(hitAreaY, 'flex items-center gap-0.5 h-7 pl-3 pr-2 rounded-full bg-fill text-[12px] text-accent-dark font-semibold active:opacity-60 transition-opacity')}
               >
                 Xem tất cả
                 <ChevronRight size={13} className="mt-px" aria-hidden />
@@ -183,7 +183,7 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
 
                 {/* Transactions card */}
                 {/* Rows stay opaque (bg-card) so the swipe-delete layer is hidden */}
-                <div className="bg-card rounded-[24px] overflow-hidden border border-white/8 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.55)]">
+                <div className="bg-card rounded-[24px] overflow-hidden border border-border shadow-card">
                   {group.items.map((tx, i) => (
                     <TransactionRow
                       key={tx.id}
@@ -340,7 +340,7 @@ const TransactionRow = React.memo(({
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onClick={handleRowClick}
-        whileTap={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+        whileTap={{ backgroundColor: 'var(--color-fill)' }}
         className="relative z-10 w-full flex items-center gap-3.5 px-4 py-3.5 text-left bg-card cursor-grab active:cursor-grabbing"
       >
         {/* Category icon */}

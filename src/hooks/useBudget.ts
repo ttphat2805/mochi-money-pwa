@@ -4,18 +4,14 @@ import { db } from '@/lib/db'
 import { getCurrentMonthString, getDaysLeftInMonth, getDaysInMonth, getTodayString, sumSpent } from '@/lib/utils'
 import { getDailyAllowance, getMonthlyBudget, getRemainingBudget, getSpentPct } from '@/lib/budget'
 import { useCategoryStore } from '@/stores/categoryStore'
+import { samePeriodLastMonth, sumByCategory } from '@/lib/compare'
 import type { BudgetCategory } from '@/types'
 import { toast } from 'sonner'
 
-function getPrevMonthKey(monthKey: string): string {
-  const [y, m] = monthKey.split('-').map(Number)
-  if (m === 1) return `${y - 1}-12`
-  return `${y}-${String(m - 1).padStart(2, '0')}`
-}
-
 export interface CategoryBudgetItem extends BudgetCategory {
   spent: number
-  lastMonthSpent: number
+  /** Spent in the same period last month (day 1 … same day) — like-for-like */
+  lastMonthSamePeriodSpent: number
   pct: number         // 0–100 clamped
   remaining: number   // can be negative (over budget)
   status: 'ok' | 'warning' | 'danger' | 'over'
@@ -23,8 +19,8 @@ export interface CategoryBudgetItem extends BudgetCategory {
 
 export function useBudget() {
   const monthKey = getCurrentMonthString()
-  const prevMonthKey = getPrevMonthKey(monthKey)
   const todayStr = getTodayString()
+  const lastPeriod = samePeriodLastMonth(todayStr)
   const [yr, mo] = todayStr.split('-').map(Number)
   const daysInMonth = getDaysInMonth(yr, mo)
   const daysLeft = getDaysLeftInMonth()
@@ -77,31 +73,24 @@ export function useBudget() {
   const isConfigured = Boolean(settings?.income)
 
   // ── Per-category budget data ───────────────────────────────────
+  // Two range scans for the whole list (was two per category), grouped in memory
   const categoriesWithBudgetRaw = useLiveQuery(async () => {
-    const cats = await db.categories.orderBy('sortOrder').toArray()
-    const results: CategoryBudgetItem[] = []
+    const [cats, currentTxs, prevTxs] = await Promise.all([
+      db.categories.orderBy('sortOrder').toArray(),
+      db.transactions.where('date').between(monthKey + '-01', monthKey + '-32', true, false).toArray(),
+      db.transactions.where('date').between(lastPeriod.from, lastPeriod.to, true, true).toArray(),
+    ])
+    const spentBy = sumByCategory(currentTxs)
+    const prevBy = sumByCategory(prevTxs)
 
+    const results: CategoryBudgetItem[] = []
     for (const cat of cats) {
       if (cat.id == null) continue
-      
-      const [currentTxs, prevTxs] = await Promise.all([
-          db.transactions
-            .where('date')
-            .startsWith(monthKey)
-            .filter((tx) => !tx.deletedAt && !tx.isNote && tx.categoryId === cat.id)
-            .toArray(),
-          db.transactions
-            .where('date')
-            .startsWith(prevMonthKey)
-            .filter((tx) => !tx.deletedAt && !tx.isNote && tx.categoryId === cat.id)
-            .toArray()
-      ])
+      const spent = spentBy.get(cat.id) ?? 0
+      const lastMonthSamePeriodSpent = prevBy.get(cat.id) ?? 0
 
-      const spent = currentTxs.reduce((s, t) => s + t.amount, 0)
-      const lastMonthSpent = prevTxs.reduce((s, t) => s + t.amount, 0)
-      
       const limit = cat.limitPerMonth
-      const pct = limit && limit > 0 ? Math.round((spent / limit) * 100) : 0;
+      const pct = limit && limit > 0 ? Math.round((spent / limit) * 100) : 0
       const remaining = limit ? limit - spent : 0
 
       let status: CategoryBudgetItem['status'] = 'ok'
@@ -112,10 +101,10 @@ export function useBudget() {
         else if (ratio >= 0.6) status = 'warning'
       }
 
-      results.push({ ...cat, spent, lastMonthSpent, pct, remaining, status })
+      results.push({ ...cat, spent, lastMonthSamePeriodSpent, pct, remaining, status })
     }
     return results
-  }, [monthKey, prevMonthKey])
+  }, [monthKey, lastPeriod.from, lastPeriod.to])
 
   const categoriesWithBudget = categoriesWithBudgetRaw ?? []
 

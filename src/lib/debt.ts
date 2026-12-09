@@ -9,8 +9,8 @@ import { formatVND, getTodayString } from '@/lib/utils'
 
 /** Semantic colors — independent of the user's accent color on purpose. */
 export const DEBT_COLORS: Record<DebtDirection, string> = {
-  lend: '#34D399', // money coming back to me
-  borrow: '#FB7185', // money I have to pay back
+  lend: 'var(--color-lend)', // money coming back to me
+  borrow: 'var(--color-borrow)', // money I have to pay back
 }
 
 export const DEBT_LABELS: Record<DebtDirection, { short: string; long: string; verb: string }> = {

@@ -65,7 +65,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
   const tabs: { key: DebtTab; label: string; count: number; color: string }[] = [
     { key: 'lend', label: DEBT_LABELS.lend.short, count: countOpen(shown.lend), color: DEBT_COLORS.lend },
     { key: 'borrow', label: DEBT_LABELS.borrow.short, count: countOpen(shown.borrow), color: DEBT_COLORS.borrow },
-    { key: 'settled', label: 'Đã xong', count: shown.settled.length, color: '#94A3B8' },
+    { key: 'settled', label: 'Đã xong', count: shown.settled.length, color: 'var(--color-text-muted)' },
   ]
 
   const openAdd = () => {
@@ -78,31 +78,28 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative flex h-full min-h-0 flex-col bg-bg">
-        {/* Header */}
-        <header className="sticky top-0 z-20 border-b border-border/40 bg-bg/80 backdrop-blur-md">
+        {/* Header — sits on the sheet, no divider (soft-UI) */}
+        <header className="shrink-0">
           <div className="safe-top" />
-          <div className="flex h-12 items-center gap-2 px-4">
-            <div className="flex w-10 items-center">
-              <BackButton onBack={onBack} />
-            </div>
-            <h1 className="flex-1 text-center text-[16px] font-bold text-text">Sổ nợ</h1>
-            <div className="flex w-10 items-center justify-end">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                onClick={openAdd}
-                aria-label="Ghi khoản nợ mới"
-                className="!min-h-0 flex size-9 items-center justify-center rounded-full bg-accent text-white shadow-lg shadow-accent/30"
-              >
-                <Plus size={18} strokeWidth={2.75} />
-              </motion.button>
-            </div>
+          <div className="flex items-center gap-3 px-4 pb-2">
+            <BackButton onBack={onBack} />
+            <h1 className="flex-1 text-center text-[17px] font-bold text-text">Sổ nợ</h1>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.9 }}
+              onClick={openAdd}
+              aria-label="Ghi khoản nợ mới"
+              className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-accent text-white shadow-accent"
+            >
+              <Plus size={20} strokeWidth={2.75} />
+            </motion.button>
           </div>
         </header>
 
         <div className="flex-1 overflow-y-auto pb-10 scrollbar-hide">
+          {/* pb leaves room for the hero's glow before the opaque sticky bar */}
           <motion.div
-            className="px-4 pt-4"
+            className="px-4 pt-2 pb-5"
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5, ease: EASE_OUT_IOS }}
@@ -112,17 +109,17 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
 
           {/* Sticky: search + tabs. Opaque so list text never shows through
               (backdrop-blur is weak or disabled on some phones). */}
-          <div className="sticky top-0 z-20 border-b border-border/40 bg-bg px-4 pt-4 pb-3">
+          <div className="sticky top-0 z-20 bg-bg px-4 pt-1 pb-4">
             {hasAnyDebt && (
               <div className="relative mb-3">
-                <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-text-hint" />
+                <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-hint" />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Tìm theo tên, lý do, món đồ..."
                   aria-label="Tìm trong sổ nợ"
-                  className="w-full rounded-xl border border-border bg-surface py-2.5 pr-10 pl-10 text-text outline-none transition-colors placeholder:text-text-hint focus:border-white/25 [&::-webkit-search-cancel-button]:hidden"
+                  className="soft-tile h-12 w-full rounded-2xl py-2.5 pr-11 pl-11 text-text outline-none transition-[border-color,box-shadow] placeholder:text-text-hint focus:border-accent/50 focus:shadow-[0_0_0_4px_rgba(var(--color-accent-rgb),0.12)] [&::-webkit-search-cancel-button]:hidden"
                 />
                 <AnimatePresence>
                   {searching && (
@@ -133,7 +130,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
                       exit={{ opacity: 0, scale: 0.6 }}
                       onClick={() => setQuery('')}
                       aria-label="Xoá tìm kiếm"
-                      className="!min-h-0 absolute top-1/2 right-2.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-text-muted"
+                      className="!min-h-0 absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-fill-strong text-text-muted"
                     >
                       <X size={13} strokeWidth={2.5} />
                     </motion.button>
@@ -142,7 +139,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-surface p-1" role="tablist">
+            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-fill p-1" role="tablist">
               {tabs.map((t) => {
                 const active = tab === t.key
                 return (
@@ -152,14 +149,13 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setTab(t.key)}
-                    className="!min-h-0 relative flex h-10 items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold transition-colors duration-300"
-                    style={{ color: active ? 'var(--color-text)' : 'var(--color-text-hint)' }}
+                    className="!min-h-0 relative flex h-10 items-center justify-center gap-1.5 rounded-[14px] text-[13px] font-bold transition-colors duration-300"
+                    style={{ color: active ? 'var(--color-text)' : 'var(--color-text-muted)' }}
                   >
                     {active && (
                       <motion.span
                         layoutId="debt-tab-pill"
-                        className="absolute inset-0 rounded-xl bg-card"
-                        style={{ boxShadow: `inset 0 -2px 0 ${t.color}, 0 2px 8px rgba(0,0,0,0.2)` }}
+                        className="absolute inset-0 rounded-[14px] bg-card shadow-card ring-1 ring-border2 dark:bg-surface2"
                         transition={{ type: 'spring', stiffness: 420, damping: 36 }}
                       />
                     )}
@@ -194,7 +190,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
                   <div className="flex gap-1.5 pt-3">
                     {(
                       [
-                        { k: 'all', label: 'Tất cả', color: '#94A3B8' },
+                        { k: 'all', label: 'Tất cả', color: 'var(--color-text-muted)' },
                         { k: 'lend', label: 'Người ta trả mình', color: DEBT_COLORS.lend },
                         { k: 'borrow', label: 'Mình đã trả', color: DEBT_COLORS.borrow },
                       ] as const
@@ -287,7 +283,7 @@ function TabContent({
       ) : (
         <EmptyState
           icon={<CircleCheckBig size={28} />}
-          color="#94A3B8"
+          color="var(--color-text-muted)"
           title="Chưa có khoản nào xong"
           hint="Khoản đã trả hết sẽ nằm ở đây"
         />
@@ -298,7 +294,7 @@ function TabContent({
         variants={listVariants}
         initial="hidden"
         animate="show"
-        className="mx-4 divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-card"
+        className="glass mx-4 divide-y divide-border overflow-hidden rounded-[24px]"
       >
         <AnimatePresence initial={false}>
           {shown.settled.map((v) => (
@@ -363,7 +359,7 @@ function SettledRow({ view, onOpen }: { view: DebtView; onOpen: () => void }) {
       <div className="relative">
         <PersonAvatar name={debt.personName} size={36} />
         <span className="absolute -right-1 -bottom-1 rounded-full bg-card p-px">
-          <KindIcon kind={debt.kind} color="#94A3B8" size={18} />
+          <KindIcon kind={debt.kind} color="var(--color-text-muted)" size={18} />
         </span>
       </div>
       <div className="min-w-0 flex-1">
@@ -418,8 +414,8 @@ function EmptyState({
         initial={{ scale: 0.7, rotate: -8 }}
         animate={{ scale: 1, rotate: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 15, delay: 0.05 }}
-        className="mb-4 flex size-16 items-center justify-center rounded-[22px]"
-        style={{ background: tint(color, 12), color, boxShadow: `inset 0 0 0 1.5px ${tint(color, 25)}` }}
+        className="soft-tile mb-4 flex size-20 items-center justify-center rounded-[26px]"
+        style={{ color }}
       >
         {icon}
       </motion.div>
@@ -430,8 +426,8 @@ function EmptyState({
           type="button"
           whileTap={{ scale: 0.95 }}
           onClick={action.onClick}
-          className="mt-5 flex h-11 items-center gap-2 rounded-2xl px-5 text-[14px] font-black"
-          style={{ background: color, color: 'var(--color-bg)' }}
+          className="mt-5 flex h-12 items-center gap-2 rounded-2xl px-6 text-[14px] font-black"
+          style={{ background: color, color: 'var(--color-bg)', boxShadow: `0 12px 24px -10px ${tint(color, 70)}` }}
         >
           <Plus size={16} strokeWidth={3} />
           {action.label}

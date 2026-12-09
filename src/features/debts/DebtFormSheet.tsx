@@ -45,7 +45,7 @@ const DUE_PRESETS: { label: string; days: number | null }[] = [
 
 const LABEL_CLASS = 'text-text-hint text-[10px] font-bold uppercase tracking-[1.2px]'
 const INPUT_CLASS =
-  'w-full rounded-xl border border-border bg-surface px-4 py-3 text-[14px] text-text outline-none transition-colors placeholder:text-text-hint focus:border-white/25'
+  'w-full rounded-xl border border-border bg-surface px-4 py-3 text-[14px] text-text outline-none transition-colors placeholder:text-text-hint focus:border-border2'
 
 export function DebtFormSheet({
   open,
@@ -460,7 +460,7 @@ export function DebtFormSheet({
                 style={{ background: canSave ? color : 'var(--color-surface2)' }}
               >
                 {isSaving ? (
-                  <div className="size-5 animate-spin rounded-full border-2 border-black/20 border-t-black/70" />
+                  <div className="size-5 animate-spin rounded-full border-2 border-current/25 border-t-current" />
                 ) : (
                   'Lưu ✓'
                 )}

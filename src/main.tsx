@@ -5,12 +5,15 @@ import "./index.css";
 import App from "./App";
 
 import { getPersonalization, applyAccentColor } from './lib/personalization'
+import { applyTheme } from './lib/theme'
 
 inject();
 
-// Apply personalization on app startup
+// Apply personalization on app startup (index.html already set data-theme
+// before first paint; applyTheme re-syncs it with the full logic)
 const { accentColor } = getPersonalization()
 applyAccentColor(accentColor)
+applyTheme()
 
 // ── iOS Safari --vh fix ───────────────────────────────────────
 // On iOS Safari the viewport height changes when the address bar

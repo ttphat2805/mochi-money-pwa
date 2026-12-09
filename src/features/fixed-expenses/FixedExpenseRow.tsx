@@ -53,7 +53,7 @@ export function FixedExpenseRow({ expense, onEdit, onToggleActive, onDelete }: F
   }
 
   return (
-    <div className="relative overflow-hidden w-full bg-[#EF4444]">
+    <div className="relative overflow-hidden w-full bg-danger">
       {/* Background delete button layer */}
       <div className="absolute inset-y-0 right-0 w-[64px] flex items-center justify-center">
         <button

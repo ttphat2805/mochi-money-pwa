@@ -1,29 +1,25 @@
-import { formatShort } from '@/lib/utils'
+import { formatShort, tint } from '@/lib/utils'
 import type { FinancialSettings } from '@/types'
-import { motion } from 'framer-motion'
-import { Wallet } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowDownLeft, ArrowUpRight, PiggyBank, Wallet, type LucideIcon } from 'lucide-react'
+import { CountUp } from '@/components/CountUp'
 
 // Gauge geometry — semicircle from 180° (left) to 360° (right)
-const CX = 110
-const CY = 112
-const R = 86
-const STROKE = 15
+const CX = 120
+const CY = 108
+const R = 92
+const STROKE = 18
 
-const COLOR_OUT = 'var(--color-danger)' // money out
-const COLOR_IN = '#60A5FA' // money in — no blue text-weight token in the theme
-const COLOR_SAVE = 'var(--color-accent-dark)' // kept / savings (follows personal accent)
-
-function polar(deg: number) {
+function polar(deg: number, r = R) {
   const rad = (deg * Math.PI) / 180
-  return { x: CX + R * Math.cos(rad), y: CY + R * Math.sin(rad) }
+  return { x: CX + r * Math.cos(rad), y: CY + r * Math.sin(rad) }
 }
 
 /**
  * Arc path between two fractions (0..1) of the semicircle.
  * The large-arc flag stays 0: a fraction span maps to at most a 180° sweep,
  * so the "large" (>180°) arc is never the right choice — setting it for
- * spans > 0.5 made renderers draw the long way around the circle (the
- * deformed ghost ring seen on mobile).
+ * spans > 0.5 made renderers draw the long way around the circle.
  */
 function arcPath(from: number, to: number) {
   const start = polar(180 + from * 180)
@@ -31,12 +27,16 @@ function arcPath(from: number, to: number) {
   return `M ${start.x} ${start.y} A ${R} ${R} 0 0 1 ${end.x} ${end.y}`
 }
 
-/**
- * The full background track sweeps exactly 180°, where the arc flag is
- * genuinely ambiguous (both candidate arcs are equal length) and renderers
- * disagree. Split into two unambiguous 90° halves.
- */
+/** Full 180° track split into two unambiguous 90° halves (see arcPath). */
 const TRACK_PATH = `${arcPath(0, 0.5)} ${arcPath(0.5, 1)}`
+
+type Level = 'ok' | 'warn' | 'over'
+
+const LEVEL: Record<Level, { label: string; from: string; to: string; ink: string }> = {
+  ok: { label: 'Đang ổn', from: 'var(--color-accent)', to: 'var(--color-accent-dark)', ink: 'var(--color-accent-dark)' },
+  warn: { label: 'Sắp chạm trần', from: 'var(--color-warning)', to: 'var(--color-danger)', ink: 'var(--color-warning-text)' },
+  over: { label: 'Chi vượt thu', from: 'var(--color-danger)', to: 'var(--color-danger)', ink: 'var(--color-danger-text)' },
+}
 
 interface MoneyFlowCardProps {
   monthTotal: number
@@ -47,112 +47,150 @@ interface MoneyFlowCardProps {
 
 /**
  * Month money-flow gauge: how much of this month's income (salary + extra
- * incomes) has gone out, and how much is still kept. The needle points at
- * the spent fraction.
+ * incomes) has gone out, and how much is still kept.
  */
 export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCardProps) {
+  const reduce = useReducedMotion()
   const moneyIn = (settings?.income ?? 0) + extraIncome
   const moneyOut = monthTotal
   const kept = moneyIn - moneyOut // negative = spent more than came in
-  const spentPct = moneyIn > 0 ? Math.min(1, moneyOut / moneyIn) : 0
+  const rawPct = moneyIn > 0 ? moneyOut / moneyIn : 0
+  const spentPct = Math.min(1, rawPct)
+
+  const level: Level = rawPct > 1 ? 'over' : rawPct >= 0.85 ? 'warn' : 'ok'
+  const tone = LEVEL[level]
 
   return (
-    <div className="mx-4 mt-4 rounded-[28px] bg-card border border-border/40 shadow-[0_8px_32px_rgba(0,0,0,0.25)] p-5">
-      <p className="text-[14px] text-text-muted font-medium tracking-tight mb-1">
-        Dòng tiền tháng này
-      </p>
+    <div className="glass mx-4 mt-4 rounded-[28px] p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[15px] font-black tracking-tight text-text">Dòng tiền tháng này</p>
+        {moneyIn > 0 && (
+          <span
+            className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+            style={{ color: tone.ink, background: tint(tone.from, 14) }}
+          >
+            {tone.label}
+          </span>
+        )}
+      </div>
 
       {moneyIn <= 0 ? (
         // No income configured yet — gauge has nothing to compare against
-        <div className="flex items-center gap-3 py-4">
-          <div className="size-10 rounded-xl bg-surface2 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3 pt-4 pb-2">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-fill">
             <Wallet size={18} className="text-text-muted" />
           </div>
-          <p className="text-[13px] text-text-muted leading-relaxed">
+          <p className="text-[13px] leading-relaxed text-text-muted">
             Thêm thu nhập hằng tháng trong <span className="font-semibold text-text">Cài đặt tài chính</span> để
             xem tiền vào, tiền ra và phần giữ lại được.
           </p>
         </div>
       ) : (
         <>
-          {/* Gauge */}
-          <div className="flex justify-center mb-3">
-            <svg viewBox="0 0 220 128" className="w-[240px] max-w-full" role="img"
-              aria-label={`Đã chi ${Math.round(spentPct * 100)}% thu nhập tháng này`}>
+          {/* ── Gauge ── */}
+          <div className="mt-2 flex justify-center">
+            <svg
+              viewBox="0 0 240 124"
+              className="w-[270px] max-w-full overflow-visible"
+              role="img"
+              aria-label={`Đã chi ${Math.round(rawPct * 100)}% thu nhập tháng này`}
+            >
+              <defs>
+                <linearGradient id="flow-arc" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" style={{ stopColor: tone.from }} />
+                  <stop offset="100%" style={{ stopColor: tone.to }} />
+                </linearGradient>
+              </defs>
+
               {/* Track */}
-              <path d={TRACK_PATH} fill="none" stroke="rgba(255,255,255,0.08)"
+              <path d={TRACK_PATH} fill="none" stroke="var(--color-fill-strong)"
                 strokeWidth={STROKE} strokeLinecap="round" />
 
-              {/* Kept portion (drawn under the spent arc) */}
-              {spentPct < 1 && (
-                <motion.path
-                  d={arcPath(Math.max(spentPct, 0.001), 1)}
-                  fill="none" stroke={COLOR_SAVE} strokeOpacity={0.85}
-                  strokeWidth={STROKE} strokeLinecap="round"
-                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.6, ease: 'easeOut', delay: 0.25 }}
-                />
-              )}
-
-              {/* Spent portion */}
+              {/* Spent arc */}
               {spentPct > 0 && (
                 <motion.path
                   d={arcPath(0, Math.max(spentPct, 0.02))}
-                  fill="none" stroke={COLOR_OUT}
+                  fill="none" stroke="url(#flow-arc)"
                   strokeWidth={STROKE} strokeLinecap="round"
-                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.6, ease: 'easeOut' }}
+                  initial={reduce ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
                 />
               )}
 
-              {/* Progress knob riding the arc at the spent/kept boundary.
-                  Drawn at the arc's start and rotated into place around the
-                  center, so it always sits exactly on the ring. */}
+              {/* Knob at the spent/kept boundary — rotated around the center
+                  so it always sits exactly on the ring */}
               <motion.g
                 style={{ transformOrigin: `${CX}px ${CY}px` }}
-                initial={{ rotate: 0 }}
+                initial={reduce ? false : { rotate: 0 }}
                 animate={{ rotate: spentPct * 180 }}
-                transition={{ type: 'spring', bounce: 0.2, duration: 0.8, delay: 0.15 }}
+                transition={{ type: 'spring', bounce: 0.2, duration: 0.9 }}
               >
-                <circle cx={CX - R} cy={CY} r={11} fill="var(--color-card)" />
-                <circle cx={CX - R} cy={CY} r={9} fill="var(--color-text)" />
-                <circle cx={CX - R} cy={CY} r={4} fill={COLOR_OUT} />
+                <circle cx={CX - R} cy={CY} r={13} style={{ fill: tint(tone.from, 25) }} />
+                <circle cx={CX - R} cy={CY} r={9.5} fill="#FFFFFF" />
+                <circle cx={CX - R} cy={CY} r={9.5} fill="none" strokeWidth={3} style={{ stroke: tone.from }} />
               </motion.g>
 
-              {/* Center readout inside the arch */}
-              <text x={CX} y={CY - 14} textAnchor="middle" fill="var(--color-text)"
-                fontSize="30" fontWeight="800" className="font-num">
-                {Math.round(spentPct * 100)}%
+              {/* Center readout */}
+              <text x={CX} y={CY - 22} textAnchor="middle" fill="var(--color-text)"
+                fontSize="40" fontWeight="900" className="font-num">
+                <CountUp as="tspan" value={Math.round(rawPct * 100)} />
+                <tspan fontSize="20" dx="2" fill="var(--color-text-muted)">%</tspan>
               </text>
-              <text x={CX} y={CY + 6} textAnchor="middle" fill="var(--color-text-muted)"
-                fontSize="11" fontWeight="500">
+              <text x={CX} y={CY + 2} textAnchor="middle" fill="var(--color-text-muted)"
+                fontSize="12" fontWeight="600">
                 thu nhập đã chi
               </text>
             </svg>
           </div>
 
-          {/* Legend */}
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { label: 'Tiền ra', value: moneyOut, color: COLOR_OUT },
-              { label: 'Tiền vào', value: moneyIn, color: COLOR_IN },
-              kept >= 0
-                ? { label: 'Giữ lại', value: kept, color: COLOR_SAVE }
-                : { label: 'Chi quá', value: -kept, color: COLOR_OUT, negative: true },
-            ].map((item) => (
-              <div key={item.label} className="flex flex-col items-center gap-1">
-                <div className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
-                  <span className="text-[11px] font-medium text-text-muted">{item.label}</span>
-                </div>
-                <span className={`font-num text-[15px] font-black tracking-tight ${'negative' in item ? 'text-danger' : 'text-text'}`}>
-                  {'negative' in item ? '-' : ''}{formatShort(item.value)}
-                </span>
-              </div>
-            ))}
+          {/* ── Legend tiles ── */}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <FlowTile label="Tiền vào" value={moneyIn} icon={ArrowDownLeft} color="var(--color-info)" />
+            <FlowTile label="Tiền ra" value={moneyOut} icon={ArrowUpRight} color={tone.from} ink={tone.ink} />
+            {kept >= 0 ? (
+              <FlowTile label="Giữ lại" value={kept} icon={PiggyBank} color="var(--color-success)" />
+            ) : (
+              <FlowTile label="Chi quá" value={-kept} icon={PiggyBank} color="var(--color-danger)" ink="var(--color-danger-text)" negative />
+            )}
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+function FlowTile({
+  label,
+  value,
+  icon: Icon,
+  color,
+  ink = color,
+  negative = false,
+}: {
+  label: string
+  value: number
+  icon: LucideIcon
+  color: string
+  /** Text shade of `color` (defaults to `color`) */
+  ink?: string
+  negative?: boolean
+}) {
+  return (
+    <div className="rounded-[18px] bg-fill px-2.5 py-3">
+      <div className="flex items-center gap-1.5">
+        <span
+          className="flex size-6 shrink-0 items-center justify-center rounded-full"
+          style={{ background: tint(color, 18), color: ink }}
+          aria-hidden
+        >
+          <Icon size={13} strokeWidth={2.8} />
+        </span>
+        <span className="truncate text-[11px] font-semibold text-text-muted">{label}</span>
+      </div>
+      <p className="font-num mt-2 text-[17px] leading-none font-black tracking-tight" style={{ color: negative ? ink : 'var(--color-text)' }}>
+        {negative ? '−' : ''}<CountUp value={value} format={formatShort} />
+      </p>
     </div>
   )
 }

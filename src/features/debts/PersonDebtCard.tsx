@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronRight, Trash2 } from 'lucide-react'
-import { formatShort, formatVND } from '@/lib/utils'
+import { formatShort, formatVND, tint } from '@/lib/utils'
 import { DEBT_COLORS, formatDebtDate, getDebtSubject } from '@/lib/debt'
 import { triggerHaptic } from '@/lib/haptic'
 import type { DebtView, PersonGroup } from '@/hooks/useDebts'
@@ -30,7 +30,7 @@ export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete
     .join(' · ')
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+    <div className="glass overflow-hidden rounded-[24px]">
       {/* Person header → person page */}
       <button
         type="button"
@@ -49,14 +49,17 @@ export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete
           <p className="text-[11px] font-medium text-text-hint">{meta}</p>
         </div>
         {group.totalRemaining > 0 && (
-          <p className="font-num text-[17px] font-black tracking-tight" style={{ color }}>
+          <p
+            className="font-num rounded-full px-3 py-1.5 text-[15px] font-black tracking-tight"
+            style={{ color, background: tint(color, 12) }}
+          >
             {formatShort(group.totalRemaining)}
           </p>
         )}
       </button>
 
       {/* Debt rows */}
-      <div className="border-t border-border/70">
+      <div className="border-t border-border">
         <AnimatePresence initial={false}>
           {group.views.map((v, i) => (
             <motion.div key={v.debt.id} variants={rowVariants} initial="hidden" animate="show" exit="exit">
@@ -111,11 +114,11 @@ export function DebtRow({
           fg: 'var(--color-bg)',
           onAction: onSettle,
         },
-        { key: 'delete', label: 'Xoá', icon: <Trash2 size={18} />, color: '#EF4444', onAction: onDelete },
+        { key: 'delete', label: 'Xoá', icon: <Trash2 size={18} />, color: 'var(--color-danger)', onAction: onDelete },
       ]}
     >
       <div className="relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-surface2">
-        {divider && <span className="absolute inset-x-4 top-0 border-t border-border/70" />}
+        {divider && <span className="absolute right-4 left-16 top-0 border-t border-border" />}
         <KindIcon kind={debt.kind} color={color} />
 
         <div className="min-w-0 flex-1">
@@ -127,7 +130,7 @@ export function DebtRow({
             <DueBadge due={due} />
           </div>
           {partial && (
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/8">
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-fill-strong">
               <motion.div
                 className="h-full rounded-full"
                 style={{ background: color }}

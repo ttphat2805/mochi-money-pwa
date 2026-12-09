@@ -223,7 +223,7 @@ export function TransactionDetailSheet({
               <div className="flex items-center justify-center -mt-2 mb-2 gap-2">
                 <h2 className="text-[15px] font-semibold text-text">Chỉnh sửa giao dịch</h2>
                 {isNote && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-400 bg-sky-400/10 px-2 py-0.5 rounded-full border border-sky-400/20">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-note bg-note/10 px-2 py-0.5 rounded-full border border-note/20">
                     <BookOpen size={10} />
                     Ghi chú
                   </span>
@@ -343,19 +343,19 @@ export function TransactionDetailSheet({
                   type="button"
                   onClick={() => setIsNote((v) => !v)}
                   className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all ${
-                    isNote ? 'bg-sky-400/10 border-sky-400/25' : 'bg-surface border-transparent'
+                    isNote ? 'bg-note/10 border-note/25' : 'bg-surface border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <BookOpen size={15} className={isNote ? 'text-sky-400' : 'text-text-muted'} />
+                    <BookOpen size={15} className={isNote ? 'text-note' : 'text-text-muted'} />
                     <span className={`text-[13px] font-medium ${
-                      isNote ? 'text-sky-400' : 'text-text-muted'
+                      isNote ? 'text-note' : 'text-text-muted'
                     }`}>
                       {isNote ? 'Ghi chú — không tính vào chi tiêu' : 'Chi tiêu bình thường'}
                     </span>
                   </div>
                   <div className={`w-9 h-5 rounded-full relative transition-colors ${
-                    isNote ? 'bg-sky-500' : 'bg-white/15'
+                    isNote ? 'bg-note-solid' : 'bg-border2'
                   }`}>
                     <div className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${
                       isNote ? 'translate-x-4' : 'translate-x-0.5'

@@ -1,15 +1,19 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { useDashboard } from '@/hooks/useDashboard'
 import { CategoryIcon } from '@/components/CategoryIcon'
 import { triggerHaptic } from '@/lib/haptic'
 import { FORECAST_MIN_DAYS, getSpendingForecast } from '@/lib/budget'
-import { cn, formatShort, formatVND, getDaysInMonth, getTodayString, tint } from '@/lib/utils'
+import { cn, formatShort, formatVND, getDaysInMonth, getTodayString, inkColor, tint } from '@/lib/utils'
 import { useAppStore } from '@/stores/appStore'
 import { motion } from 'framer-motion'
-import { Activity, BarChart3, PieChart as PieChartIcon, TrendingDown, TrendingUp } from 'lucide-react'
+import { Activity, BarChart3, ChevronRight, PieChart as PieChartIcon, TrendingDown, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis } from 'recharts'
 import { MoneyFlowCard } from './MoneyFlowCard'
 import { StatCards } from './StatCards'
+import { ChangeLabel } from './ChangeLabel'
+import { CategoryTrendSheet } from './CategoryTrendSheet'
+import { useCategoryStore } from '@/stores/categoryStore'
+import type { BudgetCategory } from '@/types'
 
 /** Chart mount animation — short so it never competes with scrolling */
 const CHART_ANIM_MS = 400
@@ -29,7 +33,15 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
   const {
     monthTotal, settings, donutData, last4MonthsBar,
     lastMonthSamePeriodTotal, extraIncome, monthlyBudget,
+    lastPeriodEndDay, skippedCategories,
   } = data
+  const categories = useCategoryStore((s) => s.categories)
+  const [trendCat, setTrendCat] = useState<BudgetCategory | null>(null)
+  const openTrend = (cat: BudgetCategory | undefined) => {
+    if (!cat) return
+    triggerHaptic('light')
+    setTrendCat(cat)
+  }
 
   // Donut readability: slivers under 3% become confetti on a thin ring, so
   // group them into one muted "Khác" slice. The legend below still lists
@@ -43,12 +55,14 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
       {
         name: 'Khác',
         value: small.reduce((s, d) => s + d.value, 0),
-        color: '#64748B',
+        color: 'var(--color-text-muted)',
         icon: 'package',
         pct: Math.round((small.reduce((s, d) => s + d.value, 0) / monthTotal) * 100),
       },
     ]
   }, [donutData, monthTotal])
+
+  const prevMonthNum = ((Number(getTodayString().slice(5, 7)) + 10) % 12) + 1
 
   // Month-to-date vs last month's same period (day 1 … same day)
   const diff = monthTotal - lastMonthSamePeriodTotal
@@ -68,7 +82,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
   const activeMode = CHART_MODES.find((m) => m.id === chartMode) ?? CHART_MODES[0]
 
   return (
-    <div className="flex flex-col pb-32 pt-2 animate-in fade-in duration-150 mesh-gradient min-h-full">
+    <div className="flex flex-col pb-32 pt-2 animate-in fade-in duration-150 min-h-full">
       {/* Stat cards */}
       <div className="px-4 pt-2">
         <StatCards
@@ -83,7 +97,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
       <MoneyFlowCard monthTotal={monthTotal} settings={settings} extraIncome={extraIncome} />
 
       {/* Main Chart Card styled like the reference image */}
-      <div className="mt-8 mx-4 rounded-[32px] bg-card shadow-[0_8px_32px_rgba(0,0,0,0.25)] border border-border/40 overflow-hidden mb-6">
+      <div className="glass mt-4 mx-4 rounded-[28px] overflow-hidden mb-6">
         {/* Header & Pill Toggle — the month total already shows in the
             stat cards, so the header only names the active chart */}
         <div className="flex flex-wrap items-center justify-between px-6 pt-6 pb-2 gap-y-3">
@@ -94,7 +108,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
           <div
             role="tablist"
             aria-label="Kiểu biểu đồ"
-            className="inline-flex items-center bg-surface p-0.5 rounded-full shrink-0 shadow-[0_2px_8px_rgba(0,0,0,0.2)] border border-border/60"
+            className="inline-flex items-center bg-surface p-0.5 rounded-full shrink-0 shadow-[0_2px_8px_rgba(var(--shadow-rgb),0.15)] border border-border"
           >
             {CHART_MODES.map(({ id, label, Icon }) => {
               const isActive = chartMode === id
@@ -137,7 +151,8 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
                 <>
                   {/* Full-width donut chart */}
                   <div className="relative w-full h-[220px] mx-auto">
-                    <ResponsiveContainer width="100%" height="100%">
+                    {/* Numeric height (= wrapper) avoids Recharts' -1×-1 first-render warning */}
+                    <ResponsiveContainer width="100%" height={220}>
                       <PieChart style={{ outline: 'none' }}>
                         <RechartsTooltip
                           cursor={false}
@@ -193,39 +208,96 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
                     </div>
                   </div>
 
+                  {/* What the per-category change compares against */}
+                  <p className="mt-4 px-6 text-[11px] font-medium text-text-hint">
+                    {lastMonthSamePeriodTotal > 0
+                      ? `So với cùng kỳ (1–${lastPeriodEndDay}/${prevMonthNum}) · `
+                      : 'Tháng trước chưa có dữ liệu để so · '}
+                    <span className="font-semibold text-accent-dark">Chạm để xem theo tháng</span>
+                  </p>
+
                   {/* Legend rows below chart */}
-                  <div className="flex flex-col gap-2 px-4 mt-4">
+                  <div className="flex flex-col divide-y divide-border px-5 mt-2">
                     {donutData.map((item) => {
                       const pct = monthTotal > 0 ? Math.round((item.value / monthTotal) * 100) : 0
                       return (
-                        <div key={item.name} className="relative overflow-hidden flex items-center gap-3 py-2.5 px-3 rounded-2xl bg-surface2/60 border border-border/40">
-                          {/* Proportional fill behind the row */}
-                          <div
-                            className="absolute inset-y-0 left-0 rounded-2xl pointer-events-none"
-                            style={{ width: `${pct}%`, background: tint(item.color, 7) }}
-                          />
+                        <button
+                          type="button"
+                          key={item.name}
+                          onClick={() => openTrend(categories.find((c) => c.id === item.categoryId))}
+                          aria-label={`Xem ${item.name} theo tháng`}
+                          className="flex w-full items-center gap-3 py-2.5 px-1 text-left active:bg-fill transition-colors"
+                        >
                           {/* Category icon chip */}
                           <div
-                            className="relative size-9 rounded-xl flex items-center justify-center shrink-0"
-                            style={{ background: tint(item.color, 12) }}
+                            className="size-10 rounded-[13px] flex items-center justify-center shrink-0"
+                            style={{ background: tint(item.color, 16) }}
                           >
-                            <CategoryIcon icon={item.icon} size={16} color={item.color} />
+                            <CategoryIcon icon={item.icon} size={17} color={inkColor(item.color)} />
                           </div>
-                          {/* Name */}
-                          <span className="relative text-[14px] text-text font-bold flex-1 truncate">{item.name}</span>
-                          {/* Amount */}
-                          <span className="relative font-num text-[14px] font-bold text-text-muted shrink-0 opacity-80">{formatShort(item.value)}</span>
+                          {/* Name + solid share bar */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-[14px] text-text font-bold flex-1 truncate">{item.name}</span>
+                              <span className="font-num text-[13px] font-bold text-text-muted shrink-0">{formatShort(item.value)}</span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 rounded-full bg-fill-strong overflow-hidden" aria-hidden>
+                              <motion.div
+                                className="h-full rounded-full"
+                                style={{ background: item.color }}
+                                initial={{ width: 0 }}
+                                animate={{ width: `${Math.max(pct, 2)}%` }}
+                                transition={{ type: 'spring', bounce: 0, duration: 0.7 }}
+                              />
+                            </div>
+                            {item.prevValue !== undefined && lastMonthSamePeriodTotal > 0 && (
+                              <ChangeLabel current={item.value} previous={item.prevValue} className="mt-1" />
+                            )}
+                          </div>
                           {/* Percentage badge */}
                           <span
-                            className="relative font-num text-[13px] font-black shrink-0 min-w-[36px] text-right"
-                            style={{ color: item.color }}
+                            className="font-num text-[12px] font-black shrink-0 min-w-[44px] text-center rounded-full py-1"
+                            style={{ color: inkColor(item.color), background: tint(item.color, 14) }}
                           >
                             {pct}%
                           </span>
-                        </div>
+                          <ChevronRight size={16} className="-ml-1 shrink-0 text-text-hint" aria-hidden />
+                        </button>
                       )
                     })}
                   </div>
+
+                  {/* Spent by now last month, nothing yet this month */}
+                  {skippedCategories.length > 0 && (
+                    <div className="mx-5 mt-3 rounded-[18px] bg-fill p-3">
+                      <p className="mb-2 px-1 text-[12px] font-bold text-text">Tháng này chưa chi</p>
+                      <div className="flex flex-col gap-2">
+                        {skippedCategories.map(({ category, prevValue }) => (
+                          <button
+                            type="button"
+                            key={category.id}
+                            onClick={() => openTrend(category)}
+                            aria-label={`Xem ${category.name} theo tháng`}
+                            className="flex w-full items-center gap-2.5 px-1 text-left rounded-[12px] active:bg-fill-strong transition-colors"
+                          >
+                            <div
+                              className="size-8 rounded-[10px] flex items-center justify-center shrink-0"
+                              style={{ background: tint(category.color, 16) }}
+                            >
+                              <CategoryIcon icon={category.icon} size={15} color={inkColor(category.color)} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13px] font-bold text-text">{category.name}</p>
+                              <p className="text-[11px] text-text-hint">
+                                Cùng kỳ tháng trước <span className="font-num font-semibold text-text-muted">{formatShort(prevValue)}</span>
+                              </p>
+                            </div>
+                            <ChangeLabel current={0} previous={prevValue} />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="flex items-center justify-center h-[280px] text-[13px] text-text-muted font-medium">
@@ -239,7 +311,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
           {chartMode === 'trend' && (
             <div className="animate-in fade-in zoom-in-95 duration-300 pt-2 pb-2 px-2 relative">
               <div className="h-[210px]">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={210}>
                   <BarChart data={barData} margin={{ top: 24, right: 10, left: 10, bottom: 0 }}>
                     <defs>
                         <linearGradient id="bar-grad-active" x1="0" y1="0" x2="0" y2="1">
@@ -251,7 +323,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
                           <stop offset="100%" stopColor="var(--color-text-muted)" stopOpacity={0.12} />
                         </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="rgba(255,255,255,0.07)" />
+                    <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--color-border)" />
                     <XAxis 
                       dataKey="monthLabel" 
                       axisLine={false} 
@@ -372,6 +444,7 @@ export function MonthlyTab({ data }: MonthlyTabProps) {
         </div>
       </div>
 
+      <CategoryTrendSheet category={trendCat} onClose={() => setTrendCat(null)} />
     </div>
   )
 }

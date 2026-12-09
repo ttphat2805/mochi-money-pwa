@@ -63,28 +63,34 @@ const DayCell = React.memo(function DayCell({
 }) {
   const { date, day, isToday, isFuture } = cell
   const hasSpend = amount > 0
-  // On strong heat tints the accent-colored amount text loses contrast —
-  // switch both texts to white there
-  const strongHeat = hasSpend && heat >= 3
+  // Text on heat tints: solid fills (selected, level 4) take white; level 3
+  // takes --heat3-text (white on dark, navy on light — a 60% accent tint over
+  // white is too pale for white text).
+  const onSolid = isSelected || (hasSpend && heat >= 4)
+  const onStrong = hasSpend && heat === 3
 
   // Background: selected → solid accent, spending → heat tint, else faint glass
   const bgColor = isSelected
     ? accent
     : hasSpend
       ? HEAT_BG[heat]
-      : 'rgba(255,255,255,0.03)'
+      : 'var(--color-fill)'
 
   // Day number color: always readable — near-white on dark, white on selected
-  const dayColor = isSelected || strongHeat
+  const dayColor = onSolid
     ? '#FFFFFF'
-    : isToday
-      ? accent
-      : 'var(--color-text)'
+    : onStrong
+      ? 'var(--heat3-text)'
+      : isToday
+        ? 'var(--color-accent-dark)'
+        : 'var(--color-text)'
 
   // Amount color
-  const amtColor = isSelected || strongHeat
+  const amtColor = onSolid
     ? 'rgba(255,255,255,0.9)'
-    : 'var(--color-accent-dark)'
+    : onStrong
+      ? 'var(--heat3-text)'
+      : 'var(--color-accent-dark)'
 
   return (
     <button

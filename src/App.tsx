@@ -9,32 +9,65 @@ import { useQuickAdd } from "@/hooks/useQuickAdd";
 import { seedDefaultCategories } from "@/lib/seed";
 import { useCategoryStore } from "@/stores/categoryStore";
 import { HomePage } from "@/features/home/HomePage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { RecurringListPage } from "@/features/recurring/RecurringListPage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
-// Lazy-loaded heavy screens
-const CalendarPage = lazy(() =>
-  import("@/features/calendar/CalendarPage").then((m) => ({
-    default: m.CalendarPage,
-  })),
+// ── Lazy-loaded screens ───────────────────────────────────────
+// Only Home ships in the entry chunk. Tabs and pushed screens load on demand;
+// the service worker precaches every chunk, so this still works offline.
+
+const loadCalendar = () => import("@/features/calendar/CalendarPage");
+const loadDashboard = () => import("@/features/dashboard/DashboardPage");
+const loadBudget = () => import("@/features/dashboard/BudgetPage");
+const loadSettings = () => import("@/features/settings/SettingsPage");
+const loadRecurring = () => import("@/features/recurring/RecurringListPage");
+const loadFixedExpenses = () => import("@/features/fixed-expenses/FixedExpenseListPage");
+const loadFinancial = () => import("@/features/settings/FinancialSettingsPage");
+const loadCategoryList = () => import("@/features/settings/CategoryListPage");
+const loadDebtList = () => import("@/features/debts/DebtListPage");
+const loadDebtPerson = () => import("@/features/debts/DebtPersonPage");
+
+const CalendarPage = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarPage })));
+const DashboardPage = lazy(() => loadDashboard().then((m) => ({ default: m.DashboardPage })));
+const BudgetPage = lazy(() => loadBudget().then((m) => ({ default: m.BudgetPage })));
+const SettingsPage = lazy(() => loadSettings().then((m) => ({ default: m.SettingsPage })));
+const RecurringListPage = lazy(() => loadRecurring().then((m) => ({ default: m.RecurringListPage })));
+const FixedExpenseListPage = lazy(() =>
+  loadFixedExpenses().then((m) => ({ default: m.FixedExpenseListPage })),
 );
-const DashboardPage = lazy(() =>
-  import("@/features/dashboard/DashboardPage").then((m) => ({
-    default: m.DashboardPage,
-  })),
+const FinancialSettingsPage = lazy(() =>
+  loadFinancial().then((m) => ({ default: m.FinancialSettingsPage })),
 );
-const BudgetPage = lazy(() =>
-  import("@/features/dashboard/BudgetPage").then((m) => ({
-    default: m.BudgetPage,
-  })),
+const CategoryListPage = lazy(() => loadCategoryList().then((m) => ({ default: m.CategoryListPage })));
+const DebtListPage = lazy(() => loadDebtList().then((m) => ({ default: m.DebtListPage })));
+const DebtPersonPage = lazy(() => loadDebtPerson().then((m) => ({ default: m.DebtPersonPage })));
+
+/**
+ * Warm the lazy screen chunks once the app is idle, so the first tap on a
+ * tab or settings row renders without a loading flash. Failures are ignored:
+ * the real navigation retries the import (and surfaces errors) on its own.
+ */
+function preloadScreens() {
+  const loaders = [
+    loadSettings,
+    loadDebtList,
+    loadBudget,
+    loadCalendar,
+    loadRecurring,
+    loadFixedExpenses,
+    loadFinancial,
+    loadCategoryList,
+    loadDebtPerson,
+    loadDashboard, // largest (charts) — last
+  ];
+  for (const load of loaders) load().catch(() => {});
+}
+
+const screenFallback = (
+  <div className="flex h-full items-center justify-center text-sm text-text-muted">
+    Đang tải...
+  </div>
 );
 
-import { FixedExpenseListPage } from "@/features/fixed-expenses/FixedExpenseListPage";
-import { FinancialSettingsPage } from "@/features/settings/FinancialSettingsPage";
-import { CategoryListPage } from "@/features/settings/CategoryListPage";
-import { DebtListPage } from "@/features/debts/DebtListPage";
-import { DebtPersonPage } from "@/features/debts/DebtPersonPage";
 import { InstallBanner } from "@/components/InstallBanner";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { checkAndCreateFixedTransactions } from "@/hooks/useFixedExpenses";
@@ -148,6 +181,18 @@ function App() {
     void init();
   }, [loadCategories]);
 
+  // ── Warm lazy screen chunks after first paint, when the browser is idle ──
+  useEffect(() => {
+    if (!isInitialized) return;
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(preloadScreens, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    // Safari < 18 has no requestIdleCallback
+    const id = window.setTimeout(preloadScreens, 1500);
+    return () => window.clearTimeout(id);
+  }, [isInitialized]);
+
   // ── Launch shortcuts: /?add=35000&cat=cafe, /?tab=calendar ──
   // Consumed once after init, then stripped so a reload doesn't re-trigger.
   useEffect(() => {
@@ -199,6 +244,7 @@ function App() {
   // Determine if bottom nav should show (only on main tab screens)
   const showBottomNav = current.id === "main";
   const activeTab = current.id === "main" ? current.tab : "home";
+  const isHome = current.id === "main" && current.tab === "home";
 
   const renderScreen = () => {
     switch (current.id) {
@@ -241,41 +287,11 @@ function App() {
               />
             );
           case "budget":
-            return (
-              <Suspense
-                fallback={
-                  <div className="flex h-full items-center justify-center text-sm text-text-muted">
-                    Đang tải...
-                  </div>
-                }
-              >
-                <BudgetPage onSettings={() => push({ id: "settings" })} />
-              </Suspense>
-            );
+            return <BudgetPage onSettings={() => push({ id: "settings" })} />;
           case "calendar":
-            return (
-              <Suspense
-                fallback={
-                  <div className="flex h-full items-center justify-center text-sm text-text-muted">
-                    Đang tải...
-                  </div>
-                }
-              >
-                <CalendarPage />
-              </Suspense>
-            );
+            return <CalendarPage />;
           case "overview":
-            return (
-              <Suspense
-                fallback={
-                  <div className="flex h-full items-center justify-center text-sm text-text-muted">
-                    Đang tải...
-                  </div>
-                }
-              >
-                <DashboardPage />
-              </Suspense>
-            );
+            return <DashboardPage />;
         }
     }
   };
@@ -283,13 +299,19 @@ function App() {
   return (
     // Honour iOS "Reduce Motion": framer-motion skips transform/layout animations
     <MotionConfig reducedMotion="user">
-    <div className="flex h-full flex-col">
+    <div className="app-frame flex h-full flex-col">
+      {/* Soft-UI layout: an accent band (.app-frame) behind the status bar,
+          each screen on a rounded sheet rising over it. Home draws its own
+          header on the band and its own sheet (see HomePage). */}
       <OfflineIndicator />
+      {!isHome && <div className="app-band shrink-0" aria-hidden />}
       <div
-        className={`flex min-h-0 flex-1 flex-col ${showBottomNav ? "pb-24" : ""}`}
+        className={`flex min-h-0 flex-1 flex-col ${isHome ? "" : "app-sheet overflow-hidden"} ${
+          showBottomNav && !isHome ? "pb-24" : ""
+        }`}
       >
         <ErrorBoundary>
-          {renderScreen()}
+          <Suspense fallback={screenFallback}>{renderScreen()}</Suspense>
         </ErrorBoundary>
       </div>
 

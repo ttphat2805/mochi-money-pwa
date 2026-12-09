@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- PWA -->
-    <meta name="theme-color" content="#0A0F1E" />
+    <meta name="theme-color" content="#3A6DF0" />
     <meta name="mobile-web-app-capable" content="yes" />
 
     <!-- iOS PWA — critical for standalone mode -->
@@ -31,6 +31,22 @@
     />
 
     <title>Mochi</title>
+
+    <!-- Theme before first paint (no light/dark flash). Mirrors lib/theme.ts. -->
+    <script>
+      (function () {
+        var pref = 'system', accent = '#3A6DF0';
+        try {
+          var p = JSON.parse(localStorage.getItem('personalization') || '{}');
+          if (p.theme === 'light' || p.theme === 'dark') pref = p.theme;
+          if (/^#[0-9a-f]{6}$/i.test(p.accentColor || '') && !/^#(059669|E8A020)$/i.test(p.accentColor)) accent = p.accentColor;
+        } catch (e) {}
+        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#16244D' : accent);
+      })();
+    </script>
 
     <style>
       /* Home sections stagger-in animation */

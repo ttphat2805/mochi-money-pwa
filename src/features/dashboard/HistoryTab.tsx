@@ -85,7 +85,7 @@ function TxRow({
           }
           onSelect(tx)
         }}
-        whileTap={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+        whileTap={{ backgroundColor: 'var(--color-fill)' }}
         className="flex min-h-[58px] items-center gap-3 px-3 py-3 bg-card transition-colors cursor-grab active:cursor-grabbing text-left w-full relative z-10"
       >
         <div

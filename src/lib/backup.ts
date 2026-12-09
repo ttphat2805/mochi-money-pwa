@@ -174,7 +174,7 @@ function getBackupSummary(backup: BackupData): BackupSummary {
     exportedAt: backup.exportedAt,
     transactionCount: backup.data.transactions.filter((t) => !t.deletedAt).length,
     categoryCount: backup.data.categories.length,
-    recurringCount: backup.data.recurringTemplates.length,
+    recurringCount: backup.data.recurringTemplates?.length ?? 0,
     monthRange: getMonthRange(backup.data.transactions),
   }
 }
@@ -243,22 +243,24 @@ export async function restoreBackup(
         ])
       }
 
+      // Backups from older app versions can lack tables added later
+      // (extraIncomes, debts, ...) — validateBackup only guarantees
+      // categories + transactions, so default every other table to empty.
+      const data = backup.data
+      const rows = <T,>(list: T[] | undefined): T[] => (Array.isArray(list) ? list : [])
+
       // bulkPut handles duplicates gracefully in merge mode.
       // Old backups can carry emoji icons / light-theme colors — normalize
       // at the write boundary, same as the Dexie v5 upgrade.
       await Promise.all([
-        db.categories.bulkPut(backup.data.categories.map((c) => normalizeCategory({ ...c }))),
-        db.transactions.bulkPut(backup.data.transactions),
-        db.recurringTemplates.bulkPut(backup.data.recurringTemplates),
-        db.fixedExpenses.bulkPut(backup.data.fixedExpenses),
-        db.settings.bulkPut(backup.data.settings),
-        backup.data.extraIncomes.length
-          ? db.extraIncomes.bulkPut(backup.data.extraIncomes)
-          : Promise.resolve([]),
-        backup.data.debts?.length ? db.debts.bulkPut(backup.data.debts) : Promise.resolve([]),
-        backup.data.debtPayments?.length
-          ? db.debtPayments.bulkPut(backup.data.debtPayments)
-          : Promise.resolve([]),
+        db.categories.bulkPut(data.categories.map((c) => normalizeCategory({ ...c }))),
+        db.transactions.bulkPut(data.transactions),
+        db.recurringTemplates.bulkPut(rows(data.recurringTemplates)),
+        db.fixedExpenses.bulkPut(rows(data.fixedExpenses)),
+        db.settings.bulkPut(rows(data.settings)),
+        db.extraIncomes.bulkPut(rows(data.extraIncomes)),
+        db.debts.bulkPut(rows(data.debts)),
+        db.debtPayments.bulkPut(rows(data.debtPayments)),
       ])
     },
   )

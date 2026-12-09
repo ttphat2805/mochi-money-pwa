@@ -137,7 +137,7 @@ function PreviewCard({
             label="Tiết kiệm"
             amount={saving}
             pct={pctOf(saving)}
-            color="#3B82F6"
+            color="var(--color-info)"
           />
           <PreviewRow
             label="Ngân sách chi tiêu"
@@ -153,7 +153,7 @@ function PreviewCard({
                 label="Trong đó chi phí cố định"
                 amount={totalFixed}
                 pct={pctOf(totalFixed)}
-                color="#8B5CF6"
+                color="var(--color-text-muted)"
               />
               <p className="text-text-hint text-[11px] pl-4">
                 Đã bao gồm trong chi tiêu khi đến hạn
@@ -337,7 +337,7 @@ function ExtraIncomeDialog({
           maxWidth: 320,
           width: "calc(100% - 48px)",
           border: "1px solid var(--color-border)",
-          boxShadow: "0 8px 40px rgba(0,0,0,0.4)",
+          boxShadow: "0 8px 40px rgba(var(--shadow-rgb), 0.35)",
           overflow: "hidden",
         }}
       >

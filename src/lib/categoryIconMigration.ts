@@ -46,10 +46,19 @@ export function normalizeCategoryIcon(value: string): string {
  * Bring a category from any older format (emoji icon, light-theme color)
  * into the current one. Used at every write boundary that can carry
  * pre-migration data: the Dexie v5 upgrade and backup restore.
+ *
+ * Colors are remapped only for legacy (emoji-icon) categories. The legacy
+ * map is not idempotent — '#F59E0B' is both an old color and a current
+ * palette color — so remapping current-format data (e.g. restoring a recent
+ * backup) would turn amber categories yellow. Every pre-v5 category had an
+ * emoji icon, so the icon is a reliable marker of legacy data.
  */
 export function normalizeCategory<T extends Pick<BudgetCategory, 'icon' | 'color'>>(cat: T): T {
+  const isLegacy = !ICON_NAME_RE.test(cat.icon)
   cat.icon = normalizeCategoryIcon(cat.icon)
-  const remapped = LEGACY_CATEGORY_COLOR_MAP[cat.color?.toUpperCase?.() ?? '']
-  if (remapped) cat.color = remapped
+  if (isLegacy) {
+    const remapped = LEGACY_CATEGORY_COLOR_MAP[cat.color?.toUpperCase?.() ?? '']
+    if (remapped) cat.color = remapped
+  }
   return cat
 }

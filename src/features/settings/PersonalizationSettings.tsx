@@ -1,14 +1,18 @@
 import { useState } from 'react'
 import { usePersonalization } from '@/hooks/usePersonalization'
-import { Check } from 'lucide-react'
+import { useTheme } from '@/hooks/useTheme'
+import { Check, Moon, Smartphone, Sun, type LucideIcon } from 'lucide-react'
+import { triggerHaptic } from '@/lib/haptic'
 import { cn, tint } from '@/lib/utils'
+import type { ThemePreference } from '@/lib/personalization'
 
-// Accent presets must stay legible as fills and tints on the dark navy
-// background — bright/saturated tones only, no near-black options
+// Accent presets must work as fills behind white text and as tints on both
+// themes — mid-saturation tones only, no near-black / near-white options.
+// Text shades are derived per theme for contrast (applyAccentColor).
 const PRESET_COLORS = [
+  { hex: '#3A6DF0', name: 'Xanh dương' },
   { hex: '#059669', name: 'Xanh lục' },
   { hex: '#10B981', name: 'Ngọc lục' },
-  { hex: '#3B82F6', name: 'Xanh dương' },
   { hex: '#8B5CF6', name: 'Tím' },
   { hex: '#EF4444', name: 'Đỏ' },
   { hex: '#EC4899', name: 'Hồng' },
@@ -18,12 +22,57 @@ const PRESET_COLORS = [
   { hex: '#F59E0B', name: 'Cam' },
 ]
 
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
+  { value: 'light', label: 'Sáng', icon: Sun },
+  { value: 'dark', label: 'Tối', icon: Moon },
+  { value: 'system', label: 'Theo máy', icon: Smartphone },
+]
+
 export function PersonalizationSettings() {
   const { settings, updateAppName, updateAccentColor } = usePersonalization()
+  const { preference, setPreference } = useTheme()
   const [nameInput, setNameInput] = useState(settings.appName)
 
   return (
     <div className="space-y-6 pb-2">
+      {/* Theme */}
+      <div className="space-y-2 px-4 text-left">
+        <p id="theme-label" className="text-[11px] font-bold text-text-muted uppercase tracking-wider ml-1">
+          Giao diện
+        </p>
+        <div
+          role="radiogroup"
+          aria-labelledby="theme-label"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-fill p-1 border border-border"
+        >
+          {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+            const active = preference === value
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  triggerHaptic('light')
+                  setPreference(value)
+                }}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 rounded-[14px] text-[13px] font-bold transition-all active:scale-[0.97]',
+                  active ? 'bg-card text-accent-dark shadow-card ring-1 ring-border2 dark:bg-surface2' : 'text-text-muted',
+                )}
+              >
+                <Icon size={15} strokeWidth={2.4} />
+                {label}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-[11px] text-text-hint ml-1 leading-relaxed">
+          “Theo máy” tự đổi sáng/tối theo cài đặt của điện thoại
+        </p>
+      </div>
+
       {/* App name */}
       <div className="space-y-2 px-4 text-left">
         <label className="text-[11px] font-bold text-text-muted uppercase tracking-wider block ml-1">
@@ -101,7 +150,7 @@ export function PersonalizationSettings() {
                 <span className="text-xl text-white font-bold">+</span>
                 </div>
                 <div className="flex-1 min-w-0 text-left">
-                <p className="text-[13px] font-bold truncate" style={{ color: settings.accentColor }}>
+                <p className="text-[13px] font-bold truncate" style={{ color: 'var(--color-accent-dark)' }}>
                     {nameInput || 'Mochi Money'}
                 </p>
                 <div className="h-1.5 w-full bg-surface rounded-full mt-1.5 overflow-hidden">
@@ -114,7 +163,7 @@ export function PersonalizationSettings() {
                     />
                 </div>
                 </div>
-                <span className="text-[12px] font-black" style={{ color: settings.accentColor }}>
+                <span className="text-[12px] font-black" style={{ color: 'var(--color-accent-dark)' }}>
                 65%
                 </span>
             </div>

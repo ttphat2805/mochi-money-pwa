@@ -50,7 +50,7 @@ export function TemplateRow({ template, category, onEdit, onToggleActive, onDele
   }
 
   return (
-    <div className="relative overflow-hidden w-full bg-[#EF4444]">
+    <div className="relative overflow-hidden w-full bg-danger">
       {/* Background delete button layer */}
       <div className="absolute inset-y-0 right-0 w-[64px] flex items-center justify-center">
         <button

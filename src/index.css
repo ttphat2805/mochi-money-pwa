@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the app theme (data-theme on <html>), not the OS */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   /* ── Colors — MoneyApp design system (design-system/moneyapp/MASTER.md)
-        Dark navy banking theme: trust blue + profit green on dark ── */
+        Two themes share these tokens: dark (default values below) and light
+        (overrides in :root[data-theme="light"]). Always use tokens — never
+        white/black alpha utilities — so both themes stay legible.
+        Accent values are runtime-overridden by applyAccentColor. ── */
   --color-bg: #0A0F1E;        /* page background (deep navy) */
   --color-surface: #0D1428;   /* muted panels, subtle fills */
   --color-surface2: #1C2644;  /* pressed / elevated fills */
@@ -10,22 +16,48 @@
   --color-text: #F8FAFC;
   --color-text-muted: #94A3B8;
   --color-text-hint: #7D8BA1;   /* ≥4.5:1 on card (WCAG AA) */
-  --color-accent: #059669;            /* CTA green */
-  --color-accent-rgb: 5, 150, 105;    /* runtime-overridden by applyAccentColor */
-  --color-accent-bg: rgba(5, 150, 105, 0.15);
-  --color-accent-dark: #34D399;       /* accent-toned TEXT on dark surfaces */
+  --color-accent: #3A6DF0;            /* soft-UI blue; white text ≥4.5:1 */
+  --color-accent-rgb: 58, 109, 240;
+  --color-accent-bg: rgba(58, 109, 240, 0.15);
+  /* Accent-toned TEXT: a lighter tint on dark, a deeper shade on light.
+     applyAccentColor sets both; the theme picks one. */
+  --accent-lite: #9DB8FF;
+  --accent-deep: #2F58C4;
+  --color-accent-dark: var(--accent-lite);
+  --color-on-accent: #FFFFFF;         /* text/icons on accent fills */
   --color-danger: #DC2626;
   --color-danger-bg: rgba(220, 38, 38, 0.15);
+  --color-danger-text: #F87171;       /* danger-toned TEXT on surfaces */
+  --color-warning: #F59E0B;
+  --color-warning-text: #FBBF24;
   --color-success: #10B981;
   --color-success-bg: rgba(16, 185, 129, 0.15);
+  --color-info: #60A5FA;              /* money in */
+  --color-note: #38BDF8;              /* "ghi chú" transactions (excluded from totals) */
+  --color-note-solid: #0369A1;        /* note-mode fills under white text (both themes) */
+  --color-lend: #34D399;              /* debt book: money coming back to me */
+  --color-borrow: #FB7185;            /* debt book: money I owe */
   --color-border: rgba(255, 255, 255, 0.08);
   --color-border2: rgba(255, 255, 255, 0.16);
+  /* Neutral translucent fills (chips, icon wells, pressed rows) */
+  --color-fill: rgba(255, 255, 255, 0.06);
+  --color-fill-strong: rgba(255, 255, 255, 0.11);
+  /* Shadow tint, as an "r, g, b" triplet for rgba() */
+  --shadow-rgb: 0, 0, 0;
+  /* Top band behind the status bar + screen header (see .app-frame) */
+  --frame-from: #16244D;
+  --frame-to: #0E1631;
+
+  /* Data-color text shade (see inkColor in lib/utils.ts) */
+  --ink-toward: #FFFFFF;
+  --ink-amount: 0%;
 
   /* ── Heatmap colors for calendar ── */
-  --color-accent-h1: rgba(5, 150, 105, 0.14);
-  --color-accent-h2: rgba(5, 150, 105, 0.32);
-  --color-accent-h3: rgba(5, 150, 105, 0.58);
-  --color-accent-h4: #059669;
+  --heat3-text: #FFFFFF;              /* text on heat level 3 (see CalendarGrid) */
+  --color-accent-h1: rgba(58, 109, 240, 0.16);
+  --color-accent-h2: rgba(58, 109, 240, 0.34);
+  --color-accent-h3: rgba(58, 109, 240, 0.6);
+  --color-accent-h4: #3A6DF0;
 
   /* ── Fonts ── */
   --font-num: 'JetBrains Mono', monospace;
@@ -41,7 +73,7 @@
   --color-background: var(--color-bg);
   --color-foreground: var(--color-text);
 
-  --color-primary: #1E40AF;           /* trust blue */
+  --color-primary: var(--color-accent);
   --color-primary-foreground: #FFFFFF;
 
   --color-secondary: var(--color-surface2);
@@ -56,11 +88,52 @@
   --color-destructive: var(--color-danger);
   --color-destructive-foreground: #FFFFFF;
 
-  --color-ring: #1E40AF;
+  --color-ring: var(--color-accent);
 
   /* ── Motion Design Easing ── */
   --transition-timing-function-app-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --transition-timing-function-app-exit: cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+/* ── Light theme (soft-UI blue, design-system/moneyapp/MASTER.md) ──
+   Unlayered, so it beats the @theme defaults. data-theme is set on <html>
+   before first paint by the inline script in index.html (lib/theme.ts). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #EEF3FC;
+  --color-surface: #F5F8FE;
+  --color-surface2: #E6EDFA;
+  --color-card: #FFFFFF;
+  --color-text: #1B2540;
+  --color-text-muted: #5A6785;
+  --color-text-hint: #5F6C88;        /* ≥4.5:1 on white and on bg */
+  --color-accent-dark: var(--accent-deep);
+  --color-danger-bg: rgba(220, 38, 38, 0.1);
+  --color-danger-text: #DC2626;
+  --color-warning: #D97706;
+  --color-warning-text: #B45309;
+  --color-success: #15803D;
+  --color-success-bg: rgba(21, 128, 61, 0.1);
+  --color-info: #2563EB;
+  --color-note: #0369A1;
+  --color-lend: #047857;
+  --color-borrow: #E11D48;
+  --color-border: rgba(40, 72, 140, 0.1);
+  --color-border2: rgba(40, 72, 140, 0.18);
+  --color-fill: rgba(40, 72, 140, 0.05);
+  --color-fill-strong: rgba(40, 72, 140, 0.09);
+  --shadow-rgb: 38, 70, 140;
+  --heat3-text: var(--color-text);
+  --ink-toward: #000000;
+  --ink-amount: 45%;                 /* bright palette → ≥4.5:1 on white */
+  /* Set by applyAccentColor (accentBandColors): accent darkened until
+     white text reads on it — light accents no longer wash the band out */
+  --frame-from: var(--band-from, #3A6DF0);
+  --frame-to: var(--band-to, #4F7DF2);
+}
+
+:root {
+  color-scheme: dark;
 }
 
 /* ── Base styles ── */
@@ -171,18 +244,18 @@ input, textarea {
 
 /* ApexCharts mobile tweaks */
 .apexcharts-tooltip {
-  background: #1E2A4D !important;
-  color: #fff !important;
+  background: var(--color-card) !important;
+  color: var(--color-text) !important;
   border: none !important;
   border-radius: 8px !important;
   font-size: 12px !important;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.25) !important;
+  box-shadow: 0 4px 12px rgba(var(--shadow-rgb), 0.25) !important;
 }
 .apexcharts-tooltip-title {
   background: transparent !important;
-  border-bottom: 1px solid rgba(255,255,255,0.1) !important;
+  border-bottom: 1px solid var(--color-border) !important;
   font-size: 11px !important;
-  color: rgba(255,255,255,0.7) !important;
+  color: var(--color-text-muted) !important;
   padding: 4px 8px !important;
 }
 .apexcharts-tooltip-series-group {
@@ -275,7 +348,7 @@ body.dev-shell #root::before {
   height: 20px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.20);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   position: absolute;
   top: 3px;
   left: 3px;
@@ -299,37 +372,72 @@ body.dev-shell #root::before {
 
 /* ── 2026 Modern Premium Utilities ── */
 
-/* ── Soft-glass design system ──────────────────────────────────
-   .app-ambient  — page background: deep navy + accent-tinted glows
-   .glass        — default translucent card
+/* ── Soft-UI surfaces ─────────────────────────────────────────
+   Layout (matches the reference design):
+   .app-frame    — accent gradient band behind the status bar + header
+   .app-sheet    — the rounded content sheet that rises over the band
+   Surfaces:
+   .glass        — default card (opaque white on light, soft glass on dark)
    .glass-strong — elevated surfaces (nav, sticky headers)
    .glass-accent — accent-gradient hero card
-   All glows derive from --color-accent-rgb so personalization still works.
+   .glass-on-accent — frosted tile placed ON the accent band
+   .soft-tile    — small square control (back button, header icons)
+   All tints derive from tokens so both themes and the custom accent work.
 ─────────────────────────────────────────────────────────────── */
+.app-frame {
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(255, 255, 255, 0.16) 0%, transparent 50%),
+    linear-gradient(160deg, var(--frame-from) 0%, var(--frame-to) 100%);
+}
+
+.app-sheet {
+  background: var(--color-bg);
+  border-radius: 32px 32px 0 0;
+  box-shadow: 0 -12px 32px -16px rgba(var(--shadow-rgb), 0.35);
+}
+
+/* Band above the sheet on pushed screens / non-home tabs: status bar + a
+   sliver of accent, like the reference design. */
+.app-band {
+  height: calc(max(env(safe-area-inset-top, 0px), 12px) + 10px);
+}
+
+/* Solid strip under the status bar while Home scrolls (keeps the white
+   iOS status-bar text on color). */
+.app-statusbar {
+  height: env(safe-area-inset-top, 0px);
+  background: var(--frame-from);
+}
+
+/* The band already clears the status bar — headers inside the sheet only
+   need regular spacing. */
+.app-sheet .safe-top {
+  padding-top: 16px;
+}
+
 .app-ambient {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(120% 60% at 0% -10%, rgba(var(--color-accent-rgb), 0.22) 0%, transparent 55%),
-    radial-gradient(90% 50% at 100% 0%, rgba(99, 102, 241, 0.18) 0%, transparent 60%),
-    radial-gradient(80% 40% at 50% 110%, rgba(var(--color-accent-rgb), 0.08) 0%, transparent 70%);
+    radial-gradient(120% 50% at 0% -10%, rgba(var(--color-accent-rgb), 0.12) 0%, transparent 55%),
+    radial-gradient(80% 40% at 50% 110%, rgba(var(--color-accent-rgb), 0.06) 0%, transparent 70%);
 }
 
 .glass {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 10px 30px -12px rgba(0, 0, 0, 0.55);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  backdrop-filter: blur(18px) saturate(140%);
+    0 10px 30px -12px rgba(var(--shadow-rgb), 0.55);
+  /* No backdrop-filter: cards sit on a flat page, so the blur was invisible
+     yet re-rendered on the GPU for every card while scrolling (iOS jank). */
 }
 
 .glass-strong {
-  background: rgba(19, 27, 51, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--color-card) 82%, transparent);
+  border: 1px solid var(--color-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 40px -12px rgba(0, 0, 0, 0.7);
+    0 18px 40px -12px rgba(var(--shadow-rgb), 0.7);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   backdrop-filter: blur(24px) saturate(160%);
 }
@@ -337,11 +445,48 @@ body.dev-shell #root::before {
 .glass-accent {
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 45%),
-    linear-gradient(150deg, rgba(var(--color-accent-rgb), 0.95) 0%, rgba(var(--color-accent-rgb), 0.55) 55%, rgba(79, 70, 229, 0.55) 100%);
+    linear-gradient(150deg, rgba(var(--color-accent-rgb), 0.95) 0%, rgba(var(--color-accent-rgb), 0.7) 100%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
     0 24px 48px -16px rgba(var(--color-accent-rgb), 0.55);
+}
+
+/* Frosted tile on the accent band (always light-on-color, both themes) */
+.glass-on-accent {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 12px 24px -12px rgba(0, 0, 0, 0.25);
+  /* No backdrop-filter: the band behind is a smooth gradient (see .glass) */
+  color: #FFFFFF;
+}
+
+.soft-tile {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 6px 16px -8px rgba(var(--shadow-rgb), 0.35);
+}
+
+/* Light theme: opaque white cards with soft blue shadows (no glass blur) */
+:root[data-theme="light"] .glass {
+  background: var(--color-card);
+  box-shadow:
+    0 1px 2px rgba(var(--shadow-rgb), 0.04),
+    0 12px 28px -14px rgba(var(--shadow-rgb), 0.22);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+:root[data-theme="light"] .glass-strong {
+  box-shadow:
+    0 1px 2px rgba(var(--shadow-rgb), 0.05),
+    0 16px 36px -14px rgba(var(--shadow-rgb), 0.28);
+}
+
+:root[data-theme="light"] .app-sheet {
+  box-shadow: 0 -10px 30px -18px rgba(var(--shadow-rgb), 0.45);
 }
 
 /* Section heading used across pages */
@@ -355,8 +500,13 @@ body.dev-shell #root::before {
 
 .shadow-premium {
   box-shadow:
-    0 10px 30px -10px rgba(0, 0, 0, 0.45),
-    0 4px 12px -2px rgba(0, 0, 0, 0.25);
+    0 10px 30px -10px rgba(var(--shadow-rgb), 0.45),
+    0 4px 12px -2px rgba(var(--shadow-rgb), 0.2);
+}
+
+/* Card shadow used by dashboard cards (replaces hard-coded black shadows) */
+.shadow-card {
+  box-shadow: 0 10px 30px -12px rgba(var(--shadow-rgb), 0.4);
 }
 
 .shadow-accent {
@@ -364,12 +514,10 @@ body.dev-shell #root::before {
 }
 
 .mesh-gradient {
-  background-color: #0F172A;
+  background-color: var(--color-bg);
   background-image:
-    radial-gradient(at 0% 0%, rgba(30, 64, 175, 0.25) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(5, 150, 105, 0.16) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(59, 130, 246, 0.10) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, rgba(5, 150, 105, 0.08) 0px, transparent 50%);
+    radial-gradient(at 0% 0%, rgba(var(--color-accent-rgb), 0.14) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(var(--color-accent-rgb), 0.08) 0px, transparent 50%);
 }
 
 .active-scale {
@@ -443,3 +591,272 @@ button, label, .nav-item {
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Toasts (sonner) ───────────────────────────────────────────
+   Action buttons ("Hoàn tác", "Cập nhật") follow the app's pill buttons.
+   Sonner injects `[data-sonner-toast][data-styled=true] [data-button]` at
+   runtime (after our CSS), so these selectors must be strictly more specific.
+─────────────────────────────────────────────────────────────── */
+[data-sonner-toast][data-styled="true"].cn-toast {
+  border-radius: 20px;
+  box-shadow: 0 12px 32px -12px rgba(var(--shadow-rgb), 0.45);
+}
+
+[data-sonner-toast][data-styled="true"] [data-button].cn-toast-action {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 6px 14px -6px rgba(var(--color-accent-rgb), 0.6);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+[data-sonner-toast][data-styled="true"] [data-button].cn-toast-action:active {
+  transform: scale(0.95);
+  opacity: 0.9;
+}
+
+[data-sonner-toast][data-styled="true"] [data-button].cn-toast-cancel {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--color-fill-strong);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ── Liquid glass ───────────────────────────────────────────────
+   .liquid-glass          — frosted, refractive surface on the sheet
+                            (theme-aware; accent-tinted glow underneath)
+   .liquid-glass-on-accent — same material on the accent band (white ink)
+   Both get a specular highlight (::before) and a bright rim (::after).
+─────────────────────────────────────────────────────────────── */
+.liquid-glass,
+.liquid-glass-on-accent {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  /* No backdrop-filter: these sit on the flat sheet / smooth band, so a blur
+     adds nothing visible — the look comes from the veil, sheen and rim. */
+}
+.liquid-glass::before,
+.liquid-glass-on-accent::before {
+  /* specular highlight: top-left sheen */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(255, 255, 255, var(--lg-sheen)) 0%, transparent 55%),
+    radial-gradient(90% 60% at 100% 100%, rgba(255, 255, 255, calc(var(--lg-sheen) * 0.4)) 0%, transparent 60%);
+  pointer-events: none;
+}
+.liquid-glass::after,
+.liquid-glass-on-accent::after {
+  /* bright rim, stronger on the top edge */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, var(--lg-rim)) 0%, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, calc(var(--lg-rim) * 0.5)) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* On the sheet: dark theme defaults */
+.liquid-glass {
+  --lg-sheen: 0.12;
+  --lg-rim: 0.28;
+  background:
+    linear-gradient(135deg, rgba(var(--color-accent-rgb), 0.16) 0%, rgba(var(--color-accent-rgb), 0.04) 60%),
+    rgba(255, 255, 255, 0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 18px 36px -18px rgba(0, 0, 0, 0.6),
+    0 10px 30px -20px rgba(var(--color-accent-rgb), 0.5);
+}
+:root[data-theme="light"] .liquid-glass {
+  --lg-sheen: 0.9;
+  --lg-rim: 1;
+  background:
+    linear-gradient(135deg, rgba(var(--color-accent-rgb), 0.14) 0%, rgba(var(--color-accent-rgb), 0.03) 60%),
+    rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.6),
+    0 18px 36px -20px rgba(var(--shadow-rgb), 0.45),
+    0 10px 30px -18px rgba(var(--color-accent-rgb), 0.35);
+}
+
+/* On the accent band (both themes) */
+.liquid-glass-on-accent {
+  --lg-sheen: 0.28;
+  --lg-rim: 0.7;
+  color: #FFFFFF;
+  /* Low white veil + a touch of shade at the bottom: same hue as the band,
+     white text stays readable on light accents */
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.1) 100%),
+    linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.06) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 20px 36px -18px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Home hero (on the accent band) ────────────────────────────
+   .hero-card  — liquid-glass stat card in the swipe carousel
+   .hero-coin  — floating "đ" coins + a soft blob behind the hero
+   All motion is off under prefers-reduced-motion.
+─────────────────────────────────────────────────────────────── */
+.hero-card {
+  flex: 0 0 auto;
+  width: min(76vw, 300px);
+  min-height: 150px;
+  padding: 18px 18px 20px;
+  border-radius: 26px;
+}
+
+.hero-card-chip {
+  width: 36px;
+  height: 27px;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent 46%, rgba(255, 255, 255, 0.45) 46% 54%, transparent 54%),
+    linear-gradient(0deg, transparent 46%, rgba(255, 255, 255, 0.45) 46% 54%, transparent 54%),
+    rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+/* Light sweep across the card, once on mount and then every few seconds */
+.hero-card-shine {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+
+.hero-coin {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12) 70%);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.35), inset 0 -3px 6px rgba(0, 0, 0, 0.08);
+}
+/* Glass bubble with an icon (Sparkles, PiggyBank, …); sizes/positions inline */
+.hero-bubble {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.35);
+}
+/* Static tilt; only `translate` animates, so the compositor runs it */
+.hero-float { rotate: var(--float-tilt, 0deg); }
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-float { animation: hero-float var(--float-dur, 5s) ease-in-out var(--float-delay, 0s) infinite; }
+  /* One sweep after the cards land — an endless loop kept repainting them */
+  .hero-card-shine { animation: hero-shine 1.6s ease-in-out 0.9s 1 both; }
+}
+
+/* Gentle drift: up-and-sideways with a small sway around each item's tilt */
+@keyframes hero-float {
+  0%, 100% { translate: 0 0; }
+  33% { translate: 3px -7px; }
+  66% { translate: -3px -4px; }
+}
+@keyframes hero-shine {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+
+/* ── Mochi mascot (components/MochiMascot.tsx) ─────────────────
+   Gentle squash-and-bob + an occasional blink. Off under reduced motion.
+─────────────────────────────────────────────────────────────── */
+.mochi-mascot .mochi-body,
+.mochi-mascot .mochi-shadow,
+.mochi-mascot .mochi-eyes {
+  transform-box: fill-box;
+}
+.mochi-mascot .mochi-body { transform-origin: 50% 100%; }
+.mochi-mascot .mochi-shadow { transform-origin: 50% 50%; }
+.mochi-mascot .mochi-eyes { transform-origin: 50% 50%; }
+
+/* Idle bob animates the whole <svg> box (compositor-only). Animating SVG
+   children forces a main-thread repaint every frame, so children only move
+   during the short tap reaction below. */
+@media (prefers-reduced-motion: no-preference) {
+  .mochi-mascot--animated { animation: mochi-bob 2.8s ease-in-out infinite; transform-origin: 50% 100%; }
+}
+
+@keyframes mochi-bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(-4%) scale(0.98, 1.02); }
+  60% { transform: translateY(0) scale(1.02, 0.98); }
+}
+
+/* Tap reaction: hop + squash, quick blink (replaces the idle bob once) */
+@media (prefers-reduced-motion: no-preference) {
+  .mochi-mascot--react .mochi-body { animation: mochi-jump 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) 1; }
+  .mochi-mascot--react .mochi-shadow { animation: mochi-jump-shadow 0.7s ease-out 1; }
+  .mochi-mascot--react .mochi-eyes { animation: mochi-blink-now 0.4s ease-in-out 2; }
+}
+@keyframes mochi-jump {
+  0% { transform: translateY(0) scale(1.08, 0.9); }
+  35% { transform: translateY(-28%) scale(0.94, 1.08); }
+  70% { transform: translateY(0) scale(1.1, 0.88); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes mochi-jump-shadow {
+  35% { transform: scale(0.6); opacity: 0.5; }
+}
+@keyframes mochi-blink-now {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.1); }
+}
+
+/* Speech bubble with a little tail */
+.mochi-bubble {
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--color-card);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 10px 24px -10px rgba(var(--shadow-rgb), 0.5);
+  border: 1px solid var(--color-border);
+}
+.mochi-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.mochi-bubble[data-placement='top']::after { bottom: -6px; border-top: 0; border-left: 0; }
+.mochi-bubble[data-placement='bottom']::after { top: -6px; border-bottom: 0; border-right: 0; }
+.mochi-bubble[data-align='start']::after { left: 22px; }

@@ -13,6 +13,9 @@ export type CalendarDayCell =
   | { type: 'empty'; key: string }
   | { type: 'day'; date: string; day: number; isToday: boolean; isFuture: boolean }
 
+/** Month transaction joined with its category (for lists). */
+export type CalendarTx = Transaction & { category: BudgetCategory | undefined }
+
 export interface MonthStats {
   total: number
   avgPerDay: number
@@ -23,7 +26,7 @@ export interface MonthStats {
 // ── Constants ─────────────────────────────────────────────────
 
 export const HEAT_BG = [
-  'rgba(0,0,0,0.04)',        // 0 — no spend: subtle cell shape
+  'var(--color-fill)',       // 0 — no spend: subtle cell shape
   'var(--color-accent-h1)',
   'var(--color-accent-h2)',
   'var(--color-accent-h3)',
@@ -177,11 +180,18 @@ export function useCalendar() {
     [dailyTotals],
   )
 
-  const selectedDayTxs = useMemo(
+  /** Whole month, newest first (date, then creation time) — notes included */
+  const monthTxsWithCategory = useMemo<CalendarTx[]>(
     () =>
-      (selectedDay ? monthTxs.filter((tx) => tx.date === selectedDay) : [])
-        .map((tx) => ({ ...tx, category: catMap.get(tx.categoryId) })),
-    [monthTxs, selectedDay, catMap],
+      monthTxs
+        .map((tx) => ({ ...tx, category: catMap.get(tx.categoryId) }))
+        .sort((a, b) => (a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date))),
+    [monthTxs, catMap],
+  )
+
+  const selectedDayTxs = useMemo(
+    () => (selectedDay ? monthTxsWithCategory.filter((tx) => tx.date === selectedDay) : []),
+    [monthTxsWithCategory, selectedDay],
   )
 
   const monthStats = useMemo<MonthStats>(() => {
@@ -227,6 +237,7 @@ export function useCalendar() {
     dailyTotals,
     heatScaleMax,
     selectedDayTxs,
+    monthTxsWithCategory,
     monthStats,
     calendarDays,
     isLoading,

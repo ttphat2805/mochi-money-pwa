@@ -91,7 +91,7 @@ export function CategoryGrid({
           </div>
           <span
             className="text-[10px] font-black uppercase tracking-tight text-center px-1"
-            style={{ color: accentColor }}
+            style={{ color: 'var(--color-accent-dark)' }}
           >
             Thêm mới
           </span>

@@ -34,15 +34,15 @@ function InsightCard({ insight, index }: { insight: FinancialInsight, index: num
 
   const styles = {
     positive: {
-      bg: 'bg-emerald-400/10',
-      iconColor: 'text-emerald-400',
-      iconBg: 'bg-emerald-400/15',
+      bg: 'bg-success/10',
+      iconColor: 'text-success',
+      iconBg: 'bg-success/15',
       label: 'Tiểu điểm tốt'
     },
     negative: {
-      bg: 'bg-red-400/10',
-      iconColor: 'text-red-400',
-      iconBg: 'bg-red-400/15',
+      bg: 'bg-danger/10',
+      iconColor: 'text-danger-text',
+      iconBg: 'bg-danger/15',
       label: 'Cần lưu ý'
     },
     neutral: {

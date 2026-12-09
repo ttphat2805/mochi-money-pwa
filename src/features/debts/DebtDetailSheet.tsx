@@ -177,7 +177,7 @@ function DetailBody({
               {debt.title && <p className="mt-1.5 text-[13px] font-medium text-text-muted">{debt.title}</p>}
               {!isSettled && paid > 0 && (
                 <div className="mt-3">
-                  <div className="h-2 overflow-hidden rounded-full bg-white/8">
+                  <div className="h-2 overflow-hidden rounded-full bg-fill-strong">
                     <motion.div
                       className="h-full rounded-full"
                       style={{ background: color }}
@@ -194,7 +194,7 @@ function DetailBody({
             </>
           ) : (
             <div className="flex items-center gap-3">
-              <KindIcon kind="item" color={isSettled ? '#94A3B8' : color} size={48} />
+              <KindIcon kind="item" color={isSettled ? 'var(--color-text-muted)' : color} size={48} />
               <div className="min-w-0">
                 <p className="truncate text-[20px] font-black text-text">{debt.title || 'Đồ vật'}</p>
                 <p className="text-[12px] text-text-muted">
@@ -404,7 +404,7 @@ function ActionButton({
         'flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-[14px] font-bold transition-colors',
         variant === 'solid' && 'font-black',
         variant === 'ghost' && 'border border-border bg-card text-text active:bg-surface2',
-        variant === 'danger' && 'border border-[#EF4444]/25 bg-[#EF4444]/10 text-[#F87171] active:bg-[#EF4444]/20',
+        variant === 'danger' && 'border border-danger/25 bg-danger/10 text-danger-text active:bg-danger/20',
       )}
     >
       {icon}
@@ -476,7 +476,7 @@ function PaymentForm({
           }}
           onKeyDown={(e) => e.key === 'Enter' && void submit()}
           placeholder="0"
-          className="font-num w-full rounded-xl border border-border bg-surface px-4 py-3 pr-9 text-[18px] font-bold text-text outline-none focus:border-white/25"
+          className="font-num w-full rounded-xl border border-border bg-surface px-4 py-3 pr-9 text-[18px] font-bold text-text outline-none focus:border-border2"
         />
         <span className="absolute top-1/2 right-4 -translate-y-1/2 text-text-hint">đ</span>
       </div>

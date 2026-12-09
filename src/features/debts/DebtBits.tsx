@@ -40,10 +40,10 @@ export function KindIcon({ kind, color, size = 32 }: { kind: DebtKind; color: st
 
 const DUE_STYLES: Record<DueState['kind'], string> = {
   none: '',
-  overdue: 'bg-[#EF4444]/15 text-[#F87171] border-[#EF4444]/30',
-  today: 'bg-[#F59E0B]/15 text-[#FBBF24] border-[#F59E0B]/30',
-  soon: 'bg-[#F59E0B]/12 text-[#FBBF24] border-[#F59E0B]/25',
-  later: 'bg-white/5 text-text-muted border-border',
+  overdue: 'bg-danger/15 text-danger-text border-danger/30',
+  today: 'bg-warning/15 text-warning-text border-warning/30',
+  soon: 'bg-warning/12 text-warning-text border-warning/25',
+  later: 'bg-fill text-text-muted border-border',
 }
 
 /** Due-date pill; renders nothing when there is no due date. */

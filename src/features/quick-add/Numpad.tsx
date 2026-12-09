@@ -55,7 +55,9 @@ export function Numpad({
   confirmColor,
 }: NumpadProps) {
   const { settings } = usePersonalization()
-  const accent = confirmColor ?? (isNote ? '#0EA5E9' : settings.accentColor)
+  const accent = confirmColor ?? (isNote ? 'var(--color-note-solid)' : settings.accentColor)
+  // Text on the accent-tinted chips needs the theme's readable accent shade
+  const accentText = confirmColor ?? (isNote ? 'var(--color-note)' : 'var(--color-accent-dark)')
 
   // Chip priority: expand typed digits → usual amounts for this category → +K shortcuts
   const typedSuggestions = onSetAmount ? getAmountSuggestions(amount) : []
@@ -103,7 +105,7 @@ export function Numpad({
                   }}
                   className={`${CHIP_BASE} px-3.5 gap-1.5 text-[13px] font-black`}
                   style={{
-                    color: accent,
+                    color: accentText,
                     backgroundColor: tint(accent, 14),
                     borderColor: tint(accent, 35),
                   }}
@@ -166,7 +168,7 @@ export function Numpad({
           type="button"
           whileTap={KEY_TAP}
           onClick={() => { triggerHaptic('light'); onDelete(); }}
-          className="flex h-[46px] items-center justify-center rounded-2xl transition-colors active:bg-white/5"
+          className="flex h-[46px] items-center justify-center rounded-2xl transition-colors active:bg-fill"
           aria-label="Xóa"
         >
           <Delete className="text-text-muted size-5" />

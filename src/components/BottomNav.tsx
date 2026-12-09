@@ -29,28 +29,21 @@ function NavItem({ icon: Icon, label, active, onClick }: NavItemProps) {
       type="button"
       onClick={handleClick}
       whileTap={{ scale: 0.9 }}
+      aria-current={active ? "page" : undefined}
       className={`relative flex flex-1 h-full flex-col items-center justify-center gap-1 transition-colors duration-300 pointer-events-auto z-10 ${
-        active ? "text-text" : "text-text-hint"
+        active ? "text-accent-dark" : "text-text-hint"
       }`}
     >
-      {/* Sliding active pill — shared layoutId animates between tabs */}
+      <Icon size={21} strokeWidth={active ? 2.5 : 2} />
+      <span className="text-[10px] font-bold leading-none">{label}</span>
+      {/* Sliding active dot — shared layoutId animates between tabs */}
       {active && (
-        <motion.div
+        <motion.span
           layoutId="bottom-nav-active"
           transition={{ type: "spring", stiffness: 500, damping: 38 }}
-          className="absolute inset-x-1.5 inset-y-1.5 rounded-[20px] -z-10"
-          style={{
-            background: "rgba(var(--color-accent-rgb), 0.16)",
-            boxShadow: "inset 0 0 0 1px rgba(var(--color-accent-rgb), 0.28)",
-          }}
+          className="absolute bottom-1.5 size-1 rounded-full bg-accent"
         />
       )}
-      <Icon
-        size={20}
-        strokeWidth={active ? 2.5 : 2}
-        style={active ? { color: "var(--color-accent-dark)" } : undefined}
-      />
-      <span className="text-[10px] font-bold leading-none">{label}</span>
     </motion.button>
   );
 }
@@ -75,22 +68,28 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
     calendarSelectedDay !== today;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 pointer-events-none pb-[calc(0.5rem+env(safe-area-inset-bottom))] px-4">
-      {/* Floating glass pill */}
-      <div className="relative mx-auto flex h-[64px] w-full max-w-md items-center pointer-events-auto rounded-[26px] glass-strong px-1">
-        {/* Raised center FAB */}
-        <div className="absolute left-1/2 -top-6 -translate-x-1/2 z-20">
+    <nav
+      aria-label="Điều hướng chính"
+      className="fixed bottom-0 left-0 right-0 z-50 mx-auto max-w-[480px] pointer-events-none"
+    >
+      {/* Bar attached to the bottom edge, rounded top (soft-UI reference) */}
+      <div
+        className="relative flex h-[calc(64px+max(env(safe-area-inset-bottom),8px))] w-full items-start pt-0 pointer-events-auto rounded-t-[28px] bg-card border-t border-border px-2 pb-[max(env(safe-area-inset-bottom),8px)]"
+        style={{ boxShadow: "0 -10px 30px -14px rgba(var(--shadow-rgb), 0.35)" }}
+      >
+        {/* Raised round FAB, ringed in the bar color so it looks cut in */}
+        <div className="absolute left-1/2 -top-7 -translate-x-1/2 z-20">
           <motion.button
             type="button"
             onClick={handleFabClick}
             whileTap={{ scale: 0.9 }}
             aria-label="Thêm chi tiêu"
-            className="flex size-[58px] items-center justify-center rounded-[22px] text-white border border-white/25"
+            className="flex size-[62px] items-center justify-center rounded-full text-white"
             style={{
               background:
-                "linear-gradient(145deg, rgba(var(--color-accent-rgb), 1) 0%, rgba(var(--color-accent-rgb), 0.75) 100%)",
+                "linear-gradient(150deg, rgba(var(--color-accent-rgb), 0.85) 0%, rgba(var(--color-accent-rgb), 1) 100%)",
               boxShadow:
-                "inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 28px -6px rgba(var(--color-accent-rgb), 0.65), 0 0 0 6px var(--color-bg)",
+                "inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 24px -8px rgba(var(--color-accent-rgb), 0.7), 0 0 0 6px var(--color-card)",
             }}
           >
             <Plus size={28} strokeWidth={3} />
@@ -104,7 +103,7 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.8 }}
                 transition={{ duration: 0.2 }}
-                className="absolute -top-2.5 -right-3 bg-primary text-white text-[9px] font-black px-1.5 py-0.5 rounded-full leading-tight pointer-events-none whitespace-nowrap border border-white/20"
+                className="absolute -top-2.5 -right-3 bg-text text-card text-[9px] font-black px-1.5 py-0.5 rounded-full leading-tight pointer-events-none whitespace-nowrap border-2 border-card"
               >
                 {calendarSelectedDay
                   ? calendarSelectedDay.slice(8) + '/' + calendarSelectedDay.slice(5, 7)
@@ -128,7 +127,7 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
         />
 
         {/* Center spacer for FAB */}
-        <div className="w-[64px] shrink-0 pointer-events-none" />
+        <div className="w-[72px] shrink-0 pointer-events-none" />
 
         <NavItem
           icon={CalendarDays}
@@ -143,6 +142,6 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
           onClick={() => onTab("overview")}
         />
       </div>
-    </div>
+    </nav>
   );
 }

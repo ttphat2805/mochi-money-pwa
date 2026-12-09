@@ -16,6 +16,7 @@ npm run build      # tsc -b && vite build → dist/
 npm run lint       # ESLint (flat config)
 npm test           # Vitest unit tests (src/**/*.test.ts)
 npm run preview    # serve the production build
+node scripts/generate-icons.mjs  # re-render public/ icons from design-system/moneyapp/brand/mochi-icon.svg
 ```
 
 Unit tests cover pure helpers only (e.g. `src/lib/debt.test.ts`). Before finishing a change, run
@@ -75,9 +76,13 @@ src/
 
 ## UI conventions
 
-- Mobile-first, max width ~480px, dark navy theme. Use theme tokens (`bg-card`, `text-text-muted`,
-  `text-accent-dark`, `bg-surface2`, ...) from `src/index.css` — avoid hard-coded colors.
+- Mobile-first, max width ~480px, **light + dark themes** (`data-theme` on `<html>`, preference in
+  `localStorage['personalization'].theme`, see `lib/theme.ts`). Use theme tokens (`bg-card`,
+  `text-text-muted`, `text-accent-dark`, `bg-fill`, `border-border`, ...) from `src/index.css` —
+  never `white/N`, `black/N` or raw hex on neutral surfaces, or the light theme breaks.
   Accent color is user-customizable at runtime (`applyAccentColor`), so use `--color-accent*`.
+- Layout: accent band (`.app-frame`) + rounded content sheet (`.app-sheet`); Home draws its header
+  on the band. Check UI changes in both themes.
 - Design reference: `design-system/moneyapp/MASTER.md`.
 - Tap targets ≥ 44px (global `button { min-height: 44px }`; see `closeButtonClass` in `lib/utils.ts`).
 - Call `triggerHaptic()` (`lib/haptic.ts`) on meaningful taps, consistent with existing components.

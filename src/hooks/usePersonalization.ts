@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getPersonalization, savePersonalization, applyAccentColor } from '@/lib/personalization'
+import { refreshThemeColor } from '@/lib/theme'
 
 export function usePersonalization() {
   const [settings, setSettings] = useState(getPersonalization)
@@ -14,6 +15,7 @@ export function usePersonalization() {
     savePersonalization({ accentColor: color })
     setSettings(prev => ({ ...prev, accentColor: color }))
     applyAccentColor(color) // apply immediately, no reload needed
+    refreshThemeColor() // light theme's browser chrome follows the accent
   }
 
   return { settings, updateAppName, updateAccentColor }

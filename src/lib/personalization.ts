@@ -1,26 +1,41 @@
+import { parseHex, readableShade, toHex } from '@/lib/color'
+
+export type ThemePreference = 'system' | 'light' | 'dark'
+
 export interface PersonalizationSettings {
   appName: string
   accentColor: string
+  /** Light / dark / follow the OS. Read before first paint by index.html. */
+  theme: ThemePreference
 }
 
-/** Old light-theme default accent — migrated to the new green on read */
-const LEGACY_DEFAULT_ACCENT = '#E8A020'
+export const DEFAULT_ACCENT = '#3A6DF0'
+
+/**
+ * Former default accents — users who never picked a custom accent still carry
+ * one of these, so they are moved onto the current default on read.
+ * (#E8A020: light theme era, #059669: dark navy era.)
+ */
+const LEGACY_DEFAULT_ACCENTS = new Set(['#E8A020', '#059669'])
 
 const DEFAULT: PersonalizationSettings = {
   appName: 'Chi Tiêu',
-  accentColor: '#059669',
+  accentColor: DEFAULT_ACCENT,
+  theme: 'system',
 }
+
+const THEMES: readonly ThemePreference[] = ['system', 'light', 'dark']
 
 export function getPersonalization(): PersonalizationSettings {
   if (typeof window === 'undefined') return DEFAULT
   try {
     const raw = localStorage.getItem('personalization')
     const settings: PersonalizationSettings = raw ? { ...DEFAULT, ...JSON.parse(raw) } : DEFAULT
-    // Users who never picked a custom accent carry the old amber default —
-    // move them onto the new theme default
-    if (settings.accentColor?.toUpperCase() === LEGACY_DEFAULT_ACCENT) {
-      settings.accentColor = DEFAULT.accentColor
+    if (LEGACY_DEFAULT_ACCENTS.has(settings.accentColor?.toUpperCase())) {
+      settings.accentColor = DEFAULT_ACCENT
     }
+    if (!parseHex(settings.accentColor ?? '')) settings.accentColor = DEFAULT_ACCENT
+    if (!THEMES.includes(settings.theme)) settings.theme = DEFAULT.theme
     return settings
   } catch {
     return DEFAULT
@@ -30,35 +45,60 @@ export function getPersonalization(): PersonalizationSettings {
 export function savePersonalization(data: Partial<PersonalizationSettings>) {
   if (typeof window === 'undefined') return
   const current = getPersonalization()
-  localStorage.setItem('personalization', JSON.stringify({ ...current, ...data }))
+  try {
+    localStorage.setItem('personalization', JSON.stringify({ ...current, ...data }))
+  } catch {
+    // Storage full / private mode — the change still applies for this session
+  }
+}
+
+// Surfaces the accent-toned text sits on, per theme (must match index.css)
+const DARK_TEXT_BG = parseHex('#131B33')! // --color-card (dark)
+const LIGHT_TEXT_BG = parseHex('#FFFFFF')! // --color-card (light)
+
+/**
+ * Apply the accent color to CSS variables. Theme-agnostic: it sets both the
+ * light-on-dark (--accent-lite) and dark-on-light (--accent-deep) text shades,
+ * each tuned to WCAG AA contrast, and index.css picks one per theme.
+ */
+/**
+ * Accent band colors (light theme) — the band always carries WHITE text, so
+ * light accents (cyan, yellow, …) are darkened until white reads on them:
+ * top ≥ 4.5:1 (small text), bottom ≥ 3.4:1 (large numbers on glass cards).
+ * Dark-enough accents come back unchanged.
+ */
+export function accentBandColors(color: string): { from: string; to: string } | null {
+  const rgb = parseHex(color)
+  if (!rgb) return null
+  return {
+    from: toHex(readableShade(rgb, LIGHT_TEXT_BG, 4.5)),
+    to: toHex(readableShade(rgb, LIGHT_TEXT_BG, 3.4)),
+  }
 }
 
 export function applyAccentColor(color: string) {
   if (typeof window === 'undefined') return
+  const rgb = parseHex(color)
+  if (!rgb) return
   const root = document.documentElement
-
-  // Parse hex to RGB for rgba() usage
-  const cleanHex = color.replace('#', '')
-  const r = parseInt(cleanHex.slice(0, 2), 16)
-  const g = parseInt(cleanHex.slice(2, 4), 16)
-  const b = parseInt(cleanHex.slice(4, 6), 16)
+  const [r, g, b] = rgb
 
   root.style.setProperty('--color-accent', color)
   root.style.setProperty('--color-accent-rgb', `${r}, ${g}, ${b}`)
+  root.style.setProperty('--color-accent-bg', `rgba(${r}, ${g}, ${b}, 0.15)`)
 
-  // Derive subtle bg tint (Level 1 equivalent)
-  root.style.setProperty('--color-accent-bg', color + '18')
+  // Calendar heatmap levels
+  root.style.setProperty('--color-accent-h1', `rgba(${r}, ${g}, ${b}, 0.16)`)
+  root.style.setProperty('--color-accent-h2', `rgba(${r}, ${g}, ${b}, 0.34)`)
+  root.style.setProperty('--color-accent-h3', `rgba(${r}, ${g}, ${b}, 0.6)`)
+  root.style.setProperty('--color-accent-h4', color)
 
-  // Set heat map levels via CSS variables for consistency
-  root.style.setProperty('--color-accent-h1', color + '18') // ~10%
-  root.style.setProperty('--color-accent-h2', color + '35') // ~20%
-  root.style.setProperty('--color-accent-h3', color + '70') // ~45%
-  root.style.setProperty('--color-accent-h4', color)        // 100%
+  root.style.setProperty('--accent-lite', toHex(readableShade(rgb, DARK_TEXT_BG)))
+  root.style.setProperty('--accent-deep', toHex(readableShade(rgb, LIGHT_TEXT_BG)))
 
-  // --color-accent-dark is accent-toned TEXT on the dark theme, so it must
-  // be a LIGHTER tint of the accent (mix with white) to keep contrast
-  const lighten = (c: number) => Math.min(255, Math.floor(c + (255 - c) * 0.45))
-  const lightHex = '#' + [lighten(r), lighten(g), lighten(b)]
-    .map(n => n.toString(16).padStart(2, '0')).join('')
-  root.style.setProperty('--color-accent-dark', lightHex)
+  const band = accentBandColors(color)
+  if (band) {
+    root.style.setProperty('--band-from', band.from)
+    root.style.setProperty('--band-to', band.to)
+  }
 }

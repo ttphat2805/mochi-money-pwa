@@ -1,51 +1,29 @@
 import { useState } from "react";
 import { useBudget, type CategoryBudgetItem } from "@/hooks/useBudget";
 import { triggerHaptic } from "@/lib/haptic";
-import { formatBudgetPct, formatShort, formatVND, cn, tint } from "@/lib/utils";
-import { Settings2, TrendingUp, TrendingDown, AlertCircle, PiggyBank, BarChart3, ChevronDown, Pencil } from "lucide-react";
+import { formatBudgetPct, formatShort, formatVND, cn, inkColor, tint } from "@/lib/utils";
+import { Settings2, PiggyBank, BarChart3, ChevronDown, Pencil, Plus } from "lucide-react";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useAppStore } from "@/stores/appStore";
 import { useShouldShowSkeleton } from "@/hooks/useShouldShowSkeleton";
 import { BUDGET_STATUS_COLORS, getBudgetStatus } from "@/types";
 import { BudgetSkeleton } from "./BudgetSkeleton";
 import { motion } from "framer-motion";
+import { ChangeLabel } from "./ChangeLabel";
 
-// ── Gauge geometry — 250° arc with the gap centered at the bottom ─────────
-// Screen coords (y down): t=0 → lower-left, t=0.5 → top, t=1 → lower-right.
+// ── Compact progress ring ─────────────────────────────────────
 
-const G_CX = 120;
-const G_CY = 110;
-const G_R = 92;
-const G_STROKE = 18;
-const G_START = 145; // degrees
-const G_SWEEP = 250; // degrees
-
-function gaugePolar(t: number) {
-  const rad = ((G_START + t * G_SWEEP) * Math.PI) / 180;
-  return { x: G_CX + G_R * Math.cos(rad), y: G_CY + G_R * Math.sin(rad) };
-}
-
-/**
- * Arc between two fractions of the gauge, split into ≤62.5° segments so the
- * SVG large-arc flag never becomes ambiguous (renderers disagree near 180°).
- */
-function gaugeArc(t0: number, t1: number) {
-  const steps = Math.max(1, Math.ceil((t1 - t0) / 0.25));
-  const pts = Array.from({ length: steps + 1 }, (_, i) =>
-    gaugePolar(t0 + ((t1 - t0) * i) / steps),
-  );
-  return pts
-    .slice(1)
-    .reduce((d, p) => `${d} A ${G_R} ${G_R} 0 0 1 ${p.x} ${p.y}`, `M ${pts[0].x} ${pts[0].y}`);
-}
-
-const GAUGE_TRACK = gaugeArc(0, 1);
+const RING_R = 40;
+const RING_STROKE = 10;
+const RING_C = 2 * Math.PI * RING_R;
 
 // ── Small pill action with a ≥44px invisible hit area ─────────────
 
+// `!min-h-0` overrides the global 44px button height; the ::after pad keeps
+// the tap target ≥ 44px.
 const pillActionClass = cn(
-  "relative min-h-0 text-[11px] font-bold px-3 py-1.5 rounded-full active:scale-95 transition-all",
-  'after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[""]',
+  "relative !min-h-0 h-8 inline-flex items-center gap-1 text-[11px] font-bold px-3 rounded-full active:scale-95 transition-all",
+  'after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[""]',
 );
 
 const pillActionStyle = {
@@ -74,7 +52,7 @@ function LimitEditor({
 
   return (
     <div className="animate-in slide-in-from-top-2 duration-200">
-      <div className="flex items-center bg-white/5 rounded-[18px] p-1.5 border border-white/10">
+      <div className="flex items-center bg-fill rounded-[18px] p-1.5 border border-border">
         <input
           type="text"
           pattern="[0-9]*"
@@ -166,11 +144,10 @@ export function BudgetTab() {
 
   const isOverBudget = budget.remaining < 0;
 
-  // Gauge fill + status color: personal accent while healthy, then amber →
-  // orange → red as spending approaches/exceeds the budget
+  // Ring color: personal accent while healthy, then amber → orange → red as
+  // spending approaches/exceeds the budget
   const pctFrac = budget.spentPct / 100;
-  const fillT = Math.min(1, Math.max(pctFrac, 0.02));
-  const gaugeColor =
+  const ringColor =
     pctFrac > 1
       ? 'var(--color-danger)'
       : pctFrac >= 0.8
@@ -178,46 +155,131 @@ export function BudgetTab() {
         : pctFrac >= 0.6
           ? BUDGET_STATUS_COLORS.warning
           : 'var(--color-accent)';
+  // Text shade: status colors are darkened on light surfaces (inkColor)
+  const ringInk = pctFrac >= 0.6 ? inkColor(ringColor) : 'var(--color-accent-dark)';
 
   const renderNoLimitRow = (cat: CategoryBudgetItem, i: number) => {
     const isSettingThis = budget.settingLimitFor === cat.id;
     return (
-      <div key={cat.id} className={cn(i > 0 && "border-t border-white/6")}>
-        <div className="flex items-center gap-3 px-4 py-3.5">
+      <div key={cat.id} className={cn(i > 0 && "border-t border-border")}>
+        <div className="flex items-center gap-3 px-4 py-2.5">
           <div
-            className="size-10 rounded-[14px] flex items-center justify-center shrink-0"
+            className="size-9 rounded-[12px] flex items-center justify-center shrink-0"
             style={{ background: tint(cat.color, 16) }}
           >
-            <CategoryIcon icon={cat.icon} size={19} color={cat.color} />
+            <CategoryIcon icon={cat.icon} size={17} color={cat.color} />
           </div>
-          <span className="flex-1 text-[14px] text-text font-bold truncate">
-            {cat.name}
-          </span>
-          <div className="text-right flex items-center gap-4">
-            {cat.spent > 0 && (
-              <span className="text-[13px] font-num font-bold text-text-muted">
-                {formatShort(cat.spent)}
-              </span>
-            )}
-            {!isSettingThis && (
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic("light");
-                  budget.openSetLimit(cat);
-                }}
-                aria-label={`Đặt giới hạn cho ${cat.name}`}
-                className={pillActionClass}
-                style={pillActionStyle}
-              >
-                Đặt giới hạn
-              </button>
-            )}
+          <div className="flex-1 min-w-0">
+            <p className="text-[14px] text-text font-bold truncate leading-tight">{cat.name}</p>
+            <p className="text-[11px] text-text-hint font-medium">
+              {cat.spent > 0 ? <>Đã chi <span className="font-num font-bold text-text-muted">{formatShort(cat.spent)}</span></> : "Chưa chi"}
+              {cat.lastMonthSamePeriodSpent > 0 && (
+                <ChangeLabel current={cat.spent} previous={cat.lastMonthSamePeriodSpent} className="ml-2" />
+              )}
+            </p>
           </div>
+          {!isSettingThis && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("light");
+                budget.openSetLimit(cat);
+              }}
+              aria-label={`Đặt giới hạn cho ${cat.name}`}
+              className={pillActionClass}
+              style={pillActionStyle}
+            >
+              <Plus size={12} strokeWidth={2.8} aria-hidden />
+              Giới hạn
+            </button>
+          )}
         </div>
 
         {isSettingThis && (
-          <div className="px-4 pb-4">
+          <div className="px-4 pb-3">
+            <LimitEditor budget={budget} cat={cat} />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderLimitRow = (cat: CategoryBudgetItem, i: number) => {
+    const status = getBudgetStatus(cat.spent, cat.limitPerMonth);
+    const statusColor = BUDGET_STATUS_COLORS[status];
+    // Healthy → category color; warning levels/over → status color
+    const barColor = status === 'ok' ? cat.color : statusColor;
+    const isSettingThis = budget.settingLimitFor === cat.id;
+
+    return (
+      <div key={cat.id} className={cn(i > 0 && "border-t border-border")}>
+        <div className="flex items-center gap-1 pr-2">
+          {/* Row body — tap to add a transaction in this category */}
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("light");
+              openQuickAdd(undefined, cat.id);
+            }}
+            aria-label={`Thêm chi tiêu cho ${cat.name}`}
+            className="flex flex-1 min-w-0 items-center gap-3 py-3 pl-4 text-left active:bg-fill transition-colors"
+          >
+            <div
+              className="size-10 rounded-[13px] flex items-center justify-center shrink-0"
+              style={{ background: tint(cat.color, 16) }}
+            >
+              <CategoryIcon icon={cat.icon} size={19} color={cat.color} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-[14px] font-bold text-text truncate leading-tight">{cat.name}</h3>
+                {cat.lastMonthSamePeriodSpent > 0 && (
+                  <ChangeLabel current={cat.spent} previous={cat.lastMonthSamePeriodSpent} className="shrink-0" />
+                )}
+                <span
+                  className="ml-auto shrink-0 font-num text-[12px] font-black"
+                  style={{ color: status === 'ok' ? 'var(--color-text-muted)' : inkColor(statusColor) }}
+                >
+                  {formatBudgetPct(cat.pct)}
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 bg-fill-strong rounded-full overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: Math.min(100, cat.pct) + "%" }}
+                  transition={{ duration: 0.6, ease: 'easeOut' }}
+                  className="h-full rounded-full"
+                  style={{ background: barColor }}
+                />
+              </div>
+              <div className="mt-1 flex justify-between text-[11px] font-medium text-text-hint">
+                <span>
+                  <span className="font-num font-bold text-text-muted">{formatShort(cat.spent)}</span> / {formatShort(cat.limitPerMonth!)}
+                </span>
+                <span className={cn("font-num font-bold", cat.remaining >= 0 ? "text-success" : "text-danger-text")}>
+                  {cat.remaining >= 0 ? `Còn ${formatShort(cat.remaining)}` : `Vượt ${formatShort(Math.abs(cat.remaining))}`}
+                </span>
+              </div>
+            </div>
+          </button>
+
+          {!isSettingThis && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("light");
+                budget.openSetLimit(cat);
+              }}
+              aria-label={`Sửa giới hạn cho ${cat.name}`}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-hint active:bg-fill transition-colors"
+            >
+              <Pencil size={15} aria-hidden />
+            </button>
+          )}
+        </div>
+
+        {isSettingThis && (
+          <div className="px-4 pb-3">
             <LimitEditor budget={budget} cat={cat} />
           </div>
         )}
@@ -226,236 +288,78 @@ export function BudgetTab() {
   };
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-1 pb-32 animate-in fade-in duration-150">
-      {/* Gauge overview card — soft glass */}
-      <div className="glass rounded-[24px] relative overflow-hidden">
-        {/* Accent glow behind the gauge */}
-        <div
-          className="absolute left-1/2 -translate-x-1/2 -top-10 w-64 h-64 rounded-full pointer-events-none"
-          style={{ background: 'radial-gradient(circle, rgba(var(--color-accent-rgb), 0.22) 0%, transparent 65%)', filter: 'blur(24px)' }}
-        />
-
-        {/* Gauge — status-colored arc with progress knob */}
-        <div className="pt-6 flex justify-center relative w-full">
-          <svg
-            viewBox="0 0 240 200"
-            className="w-[260px] max-w-full"
-            role="img"
-            aria-label={`Đã dùng ${Math.round(budget.spentPct)}% ngân sách tháng này`}
-          >
-            {/* Track */}
-            <path d={GAUGE_TRACK} fill="none" stroke="var(--color-border)"
-              strokeWidth={G_STROKE} strokeLinecap="round" />
-
-            {/* Fill */}
-            <motion.path
-              d={gaugeArc(0, fillT)}
-              fill="none" stroke={gaugeColor}
-              strokeWidth={G_STROKE} strokeLinecap="round"
-              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
-            />
-
-            {/* Progress knob riding the arc */}
-            <motion.g
-              style={{ transformOrigin: `${G_CX}px ${G_CY}px` }}
-              initial={{ rotate: 0 }}
-              animate={{ rotate: fillT * G_SWEEP }}
-              transition={{ type: 'spring', bounce: 0.2, duration: 0.85, delay: 0.1 }}
+    <div className="flex flex-col gap-5 px-4 pt-1 pb-32 animate-in fade-in duration-150">
+      {/* ── Overview: compact ring + numbers ── */}
+      <div className="glass rounded-[24px] p-4">
+        <div className="flex items-center gap-4">
+          <div className="relative size-[100px] shrink-0">
+            <svg
+              viewBox="0 0 100 100"
+              className="size-full -rotate-90"
+              role="img"
+              aria-label={`Đã dùng ${Math.round(budget.spentPct)}% ngân sách tháng này`}
             >
-              <circle cx={gaugePolar(0).x} cy={gaugePolar(0).y} r={13} fill="var(--color-bg)" />
-              <circle cx={gaugePolar(0).x} cy={gaugePolar(0).y} r={10} fill="var(--color-text)" />
-              <circle cx={gaugePolar(0).x} cy={gaugePolar(0).y} r={4.5} fill={gaugeColor} />
-            </motion.g>
-          </svg>
-
-          {/* Center text */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center pt-5 pointer-events-none">
-            <span className="text-[11px] font-bold text-text-muted mb-1">Sử dụng</span>
-            <span
-              className="font-black font-num leading-none"
-              style={{ fontSize: '48px', color: gaugeColor }}
-            >
-              {Math.round(budget.spentPct)}%
-            </span>
+              <circle cx="50" cy="50" r={RING_R} fill="none" stroke="var(--color-fill-strong)" strokeWidth={RING_STROKE} />
+              <motion.circle
+                cx="50" cy="50" r={RING_R} fill="none"
+                stroke={ringColor} strokeWidth={RING_STROKE} strokeLinecap="round"
+                strokeDasharray={RING_C}
+                initial={{ strokeDashoffset: RING_C }}
+                animate={{ strokeDashoffset: RING_C * (1 - Math.min(1, Math.max(pctFrac, 0.02))) }}
+                transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="font-num text-[22px] font-black leading-none" style={{ color: ringInk }}>
+                {Math.round(budget.spentPct)}%
+              </span>
+              <span className="mt-0.5 text-[10px] font-semibold text-text-hint">đã dùng</span>
+            </div>
           </div>
-        </div>
 
-        {/* Stats — spent (neutral) vs remaining (semantic) */}
-        <div className="flex gap-2.5 px-4 pb-3 mt-1 relative">
-          <div className="flex-1 rounded-[18px] px-4 py-3 bg-white/5 border border-white/8">
-            <p className="text-[11px] font-bold text-text-muted mb-1">Tổng chi</p>
-            <p className="font-num text-[18px] font-black text-text leading-none">{formatVND(budget.totalSpent)}đ</p>
-          </div>
-          <div
-            className={cn(
-              "flex-1 rounded-[18px] px-4 py-3 text-right border",
-              isOverBudget ? "bg-danger-bg border-danger/20" : "bg-success-bg border-success/20",
-            )}
-          >
-            <p className={cn("text-[11px] font-bold mb-1", isOverBudget ? 'text-danger' : 'text-success')}>
+          <div className="min-w-0 flex-1">
+            <p className={cn("text-[12px] font-bold", isOverBudget ? "text-danger-text" : "text-text-muted")}>
               {isOverBudget ? "Vượt ngân sách" : "Còn lại"}
             </p>
-            <p className={cn("font-num text-[18px] font-black leading-none", isOverBudget ? 'text-danger' : 'text-success')}>
-              {isOverBudget ? "-" : ""}{formatVND(Math.abs(budget.remaining))}đ
+            <p className={cn("font-num text-[24px] font-black leading-tight tracking-tight", isOverBudget ? "text-danger-text" : "text-text")}>
+              {isOverBudget ? "-" : ""}{formatVND(Math.abs(budget.remaining))}<span className="ml-0.5 text-[14px] text-text-muted">đ</span>
+            </p>
+            <p className="mt-1 text-[12px] font-medium text-text-muted">
+              Đã chi <span className="font-num font-bold text-text">{formatShort(budget.totalSpent)}</span> / {formatShort(budget.flexAmount)}
             </p>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="flex justify-between items-center gap-2 px-5 pb-4 text-[11px] text-text-muted font-medium relative">
-          <span>Ngân sách <span className="font-num text-text font-bold">{formatVND(budget.flexAmount)}đ</span></span>
-          <span className="text-right">
-            Còn {budget.daysLeft} ngày &middot;{' '}
-            {budget.dailyAllowance != null ? (
-              <span className="font-num text-text font-bold">~{formatVND(Math.round(budget.dailyAllowance))}đ/ngày</span>
-            ) : (
-              <span className="text-danger font-bold">Đã vượt</span>
-            )}
-          </span>
+        <div className="mt-3 flex items-center justify-between rounded-[14px] bg-fill px-3 py-2 text-[12px] font-medium text-text-muted">
+          <span>Còn <span className="font-num font-bold text-text">{budget.daysLeft}</span> ngày</span>
+          {budget.dailyAllowance != null ? (
+            <span>
+              Mỗi ngày ~<span className="font-num font-bold text-accent-dark">{formatShort(Math.round(budget.dailyAllowance))}</span>
+            </span>
+          ) : (
+            <span className="font-bold text-danger-text">Đã vượt ngân sách</span>
+          )}
         </div>
       </div>
 
-      {/* Category budget list */}
+      {/* ── Categories with a limit ── */}
       {catsWithLimit.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <div className="px-1 pt-1 flex items-center justify-between">
+        <section className="flex flex-col gap-2.5">
+          <div className="px-1 flex items-center justify-between">
             <span className="section-title">Theo danh mục</span>
             <span className="text-[11px] font-num text-text-hint">{catsWithLimit.length}</span>
           </div>
-
-          {catsWithLimit.map((cat) => {
-            const status = getBudgetStatus(cat.spent, cat.limitPerMonth);
-            const statusColor = BUDGET_STATUS_COLORS[status];
-            const isOver = status === 'over';
-            // Healthy → category color; warning levels/over → status color
-            const barColor = status === 'ok' ? cat.color : statusColor;
-            const diff = cat.spent - cat.lastMonthSpent;
-            const isIncrease = diff > 0;
-            const diffAbs = Math.abs(diff);
-            const isSettingThis = budget.settingLimitFor === cat.id;
-
-            return (
-              <div
-                key={cat.id}
-                className={cn(
-                  "glass rounded-[24px] overflow-hidden",
-                  isOver ? "!border-danger/30" : status === 'danger' ? "!border-amber-400/25" : ""
-                )}
-              >
-                {/* Card body — tap to add a transaction in this category */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic("light");
-                    openQuickAdd(undefined, cat.id);
-                  }}
-                  aria-label={`Thêm chi tiêu cho ${cat.name}`}
-                  className="block w-full text-left p-4 pb-3 active-scale"
-                >
-                  <div className="flex items-center gap-3 mb-4">
-                    <div
-                      className="size-11 rounded-[16px] flex items-center justify-center shrink-0"
-                      style={{ background: tint(cat.color, 16), boxShadow: `inset 0 0 0 1px ${tint(cat.color, 25)}` }}
-                    >
-                      <CategoryIcon icon={cat.icon} size={22} color={cat.color} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <h3 className="text-[15px] font-bold text-text truncate">
-                          {cat.name}
-                        </h3>
-                        {cat.lastMonthSpent > 0 && diffAbs > 0 && (
-                          <div className={cn(
-                            "px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-0.5",
-                            isIncrease ? "bg-danger-bg text-danger" : "bg-success-bg text-success"
-                          )}>
-                            {isIncrease ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
-                            {isIncrease ? 'Tăng' : 'Giảm'} {formatShort(diffAbs)}
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-text-hint font-medium">
-                        Giới hạn {formatShort(cat.limitPerMonth!)}
-                      </p>
-                    </div>
-                    <div
-                      className="text-[13px] font-black font-num px-2.5 py-1 rounded-full"
-                      style={{
-                        color: status === 'ok' ? 'var(--color-text-muted)' : statusColor,
-                        background: status === 'ok' ? 'rgba(255,255,255,0.05)' : tint(statusColor, 14),
-                      }}
-                    >
-                      {formatBudgetPct(cat.pct)}
-                    </div>
-                  </div>
-
-                  <div className="h-2 bg-white/8 rounded-full overflow-hidden mb-4">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: Math.min(100, cat.pct) + "%" }}
-                      transition={{ duration: 0.7, ease: 'easeOut' }}
-                      className="h-full rounded-full"
-                      style={{ background: `linear-gradient(90deg, ${tint(barColor, 55)}, ${barColor})` }}
-                    />
-                  </div>
-
-                  <div className="flex justify-between items-center">
-                    <div className="flex flex-col">
-                      <span className="text-[11px] text-text-hint font-semibold mb-0.5">Đã chi</span>
-                      <span className="text-[14px] font-bold text-text font-num">{formatShort(cat.spent)}</span>
-                    </div>
-                    <div className="flex flex-col items-end">
-                      <span className="text-[11px] text-text-hint font-semibold mb-0.5">
-                        {cat.remaining >= 0 ? "Còn lại" : "Vượt mức"}
-                      </span>
-                      <span className={cn("text-[14px] font-bold font-num", cat.remaining >= 0 ? "text-success" : "text-danger")}>
-                        {cat.remaining < 0 ? "-" : ""}{formatShort(Math.abs(cat.remaining))}
-                      </span>
-                    </div>
-                  </div>
-
-                  {isOver && (
-                    <div className="mt-4 p-3 bg-danger/10 rounded-[16px] border border-danger/20 flex items-center gap-2.5">
-                      <AlertCircle size={14} className="text-danger shrink-0" />
-                      <span className="text-[12px] font-semibold text-danger leading-tight">
-                        Vượt giới hạn {formatShort(Math.abs(cat.remaining))} tháng này
-                      </span>
-                    </div>
-                  )}
-                </button>
-
-                {/* Limit actions — separate from the card body button */}
-                <div className="px-4 pb-4">
-                  {isSettingThis ? (
-                    <LimitEditor budget={budget} cat={cat} />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        triggerHaptic("light");
-                        budget.openSetLimit(cat);
-                      }}
-                      aria-label={`Sửa giới hạn cho ${cat.name}`}
-                      className={cn(pillActionClass, "flex items-center gap-1")}
-                      style={pillActionStyle}
-                    >
-                      <Pencil size={11} aria-hidden />
-                      Sửa giới hạn
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+          <div className="glass rounded-[22px] overflow-hidden">
+            {catsWithLimit.map(renderLimitRow)}
+          </div>
+        </section>
       )}
 
-      {/* Categories without limit */}
+      {/* ── Categories without a limit ── */}
       {catsWithoutLimit.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <p className="section-title px-1 pt-1">Chưa đặt giới hạn</p>
-          <div className="glass rounded-[24px] overflow-hidden">
+        <section className="flex flex-col gap-2.5">
+          <p className="section-title px-1">Chưa đặt giới hạn</p>
+          <div className="glass rounded-[22px] overflow-hidden">
             {spendingNoLimit.map(renderNoLimitRow)}
 
             {idleNoLimit.length > 0 && (
@@ -469,7 +373,7 @@ export function BudgetTab() {
                   aria-expanded={showIdleCats}
                   className={cn(
                     "w-full flex items-center justify-between px-4 py-3 text-[13px] font-semibold text-text-muted",
-                    spendingNoLimit.length > 0 && "border-t border-white/6",
+                    spendingNoLimit.length > 0 && "border-t border-border",
                   )}
                 >
                   <span>Danh mục chưa chi tiêu ({idleNoLimit.length})</span>
@@ -480,14 +384,14 @@ export function BudgetTab() {
                   />
                 </button>
                 {showIdleCats && (
-                  <div className="border-t border-white/6">
+                  <div className="border-t border-border">
                     {idleNoLimit.map(renderNoLimitRow)}
                   </div>
                 )}
               </>
             )}
           </div>
-        </div>
+        </section>
       )}
 
       {catsWithLimit.length === 0 && catsWithoutLimit.length === 0 && (

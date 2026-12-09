@@ -30,9 +30,9 @@ export function formatVND(amount: number): string {
  * - The ::after ring silently restores a ≥44px tap area around the circle.
  */
 export const closeButtonClass = cn(
-  'relative !min-h-0 rounded-full bg-white/8 border border-white/10',
+  'relative !min-h-0 rounded-full bg-fill-strong border border-border',
   'flex items-center justify-center shrink-0 text-text',
-  'transition-all active:scale-95 active:bg-white/15',
+  'transition-all active:scale-95 active:bg-surface2',
   'after:absolute after:-inset-2 after:content-[""]',
 )
 
@@ -43,6 +43,17 @@ export const closeButtonClass = cn(
  */
 export function tint(color: string, alphaPct: number): string {
   return `color-mix(in srgb, ${color} ${alphaPct}%, transparent)`
+}
+
+/**
+ * Readable "ink" shade of a data color (category, debt person, …) for text
+ * and icons on cards. Category palettes are bright for the dark theme; on the
+ * light theme they are mixed toward black (via --ink-toward / --ink-amount in
+ * index.css) so e.g. yellow percentages stay legible on white. Pure CSS, so
+ * it follows theme switches without re-rendering.
+ */
+export function inkColor(color: string): string {
+  return `color-mix(in srgb, ${color}, var(--ink-toward) var(--ink-amount))`
 }
 
 /**

@@ -129,7 +129,7 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
                       inputRef.current?.focus()
                     }}
                     // ::after grows the 24px button to a 44px hit area
-                    className="relative !min-h-0 size-6 rounded-full bg-white/10 flex items-center justify-center shrink-0 after:absolute after:-inset-2.5 after:content-['']"
+                    className="relative !min-h-0 size-6 rounded-full bg-fill-strong flex items-center justify-center shrink-0 after:absolute after:-inset-2.5 after:content-['']"
                     aria-label="Xóa tìm kiếm"
                   >
                     <X size={12} className="text-text-muted" aria-hidden />
@@ -176,7 +176,7 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
                           −{formatVND(sumSpent(group.items))}đ
                         </span>
                       </div>
-                      <div className="bg-card rounded-[24px] overflow-hidden border border-white/8">
+                      <div className="bg-card rounded-[24px] overflow-hidden border border-border">
                         {group.items.map((tx, i) => (
                           <ResultRow
                             key={tx.id}
@@ -215,7 +215,7 @@ const ResultRow = React.memo(
       <button
         type="button"
         onClick={() => onSelect(tx)}
-        className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left active:bg-white/5 transition-colors"
+        className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left active:bg-fill transition-colors"
         style={{ borderBottom: isLast ? 'none' : '0.5px solid var(--color-border)' }}
       >
         <div

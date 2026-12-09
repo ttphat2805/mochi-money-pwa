@@ -14,22 +14,54 @@
 
 ## Global Rules
 
-### Color Palette
+### Themes & Color Tokens
 
-| Role | Hex | CSS Variable |
-|------|-----|--------------|
-| Primary | `#1E40AF` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#3B82F6` | `--color-secondary` |
-| Accent/CTA | `#059669` | `--color-accent` |
-| Background | `#0F172A` | `--color-background` |
-| Foreground | `#FFFFFF` | `--color-foreground` |
-| Muted | `#101A34` | `--color-muted` |
-| Border | `rgba(255,255,255,0.08)` | `--color-border` |
-| Destructive | `#DC2626` | `--color-destructive` |
-| Ring | `#1E40AF` | `--color-ring` |
+Two themes share one token set (`src/index.css`): **dark** (default `@theme`
+values) and **light** (`:root[data-theme="light"]`). The user picks Sáng / Tối /
+Theo máy in Settings; `lib/theme.ts` sets `data-theme` on `<html>` (an inline
+script in `index.html` does it before first paint). Visual reference: soft-UI
+blue — accent band header, rounded content sheet, white cards with soft blue
+shadows, round raised FAB.
 
-**Color Notes:** Trust blue + profit green on dark
+| Role | Dark | Light | Token |
+|------|------|-------|-------|
+| Page background | `#0A0F1E` | `#EEF3FC` | `--color-bg` |
+| Card | `#131B33` | `#FFFFFF` | `--color-card` |
+| Surface / pressed | `#0D1428` / `#1C2644` | `#F5F8FE` / `#E6EDFA` | `--color-surface`, `--color-surface2` |
+| Text | `#F8FAFC` | `#1B2540` | `--color-text` |
+| Muted / hint text | `#94A3B8` / `#7D8BA1` | `#5A6785` / `#5F6C88` | `--color-text-muted`, `--color-text-hint` |
+| Accent (fills, user-customizable) | `#3A6DF0` | `#3A6DF0` | `--color-accent`, `--color-accent-rgb` |
+| Accent-toned text | lighter shade | deeper shade | `--color-accent-dark` (computed for ≥4.5:1) |
+| Neutral fills | white 6% / 11% | navy 5% / 9% | `--color-fill`, `--color-fill-strong` |
+| Borders | white 8% / 16% | navy 10% / 18% | `--color-border`, `--color-border2` |
+| Danger fill / text | `#DC2626` / `#F87171` | `#DC2626` / `#DC2626` | `--color-danger`, `--color-danger-text` |
+| Warning fill / text | `#F59E0B` / `#FBBF24` | `#D97706` / `#B45309` | `--color-warning`, `--color-warning-text` |
+| Success / info | `#10B981` / `#60A5FA` | `#15803D` / `#2563EB` | `--color-success`, `--color-info` |
+| Debt book | `#34D399` / `#FB7185` | `#047857` / `#E11D48` | `--color-lend`, `--color-borrow` |
+| Shadow tint | black | navy-blue | `--shadow-rgb` (use `rgba(var(--shadow-rgb), a)`) |
+
+**Rules**
+- Never use `white/N`, `black/N`, raw hex or `rgba(255,255,255,…)` on neutral
+  surfaces — use the tokens above. White is fine only on accent/colored fills
+  and on the accent band (`.app-frame`).
+- Accent-toned text uses `text-accent-dark` / `var(--color-accent-dark)`,
+  never the raw accent (fails contrast on dark cards).
+- Scrims behind sheets/dialogs stay black in both themes.
+- Default accent `#3A6DF0` keeps white button text at ≥4.5:1.
+
+### Layout Surfaces (`src/index.css`)
+
+| Class | Use |
+|-------|-----|
+| `.app-frame` | Accent gradient band behind the status bar (navy in dark) |
+| `.app-band` / `.app-statusbar` | Band height above the sheet / sticky status-bar strip on Home |
+| `.app-sheet` | Rounded (32px) content sheet rising over the band |
+| `.glass` | Default card (white + soft shadow on light, glass on dark) |
+| `.glass-strong` | Elevated sticky surfaces |
+| `.glass-accent` | Accent-gradient hero card |
+| `.glass-on-accent` | Frosted tile placed on the accent band (white content) |
+| `.soft-tile` | Small square control (back button, header icons) |
+| `.shadow-card` | Theme-aware card shadow |
 
 ### Typography
 
@@ -201,9 +233,21 @@ Before delivering any UI code, verify:
 - [ ] All icons from consistent icon set (Heroicons/Lucide)
 - [ ] `cursor-pointer` on all clickable elements
 - [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
+- [ ] Checked in BOTH light and dark themes: text contrast 4.5:1 minimum
+- [ ] No hard-coded white/black alpha or hex on neutral surfaces (use tokens)
 - [ ] Focus states visible for keyboard navigation
 - [ ] `prefers-reduced-motion` respected
 - [ ] Responsive: 375px, 768px, 1024px, 1440px
 - [ ] No content hidden behind fixed navbars
 - [ ] No horizontal scroll on mobile
+
+## Brand & Mascot
+
+- **Mochi** — a round white rice-cake character with pink cheeks hugging a gold "đ" coin.
+- Master artwork: `design-system/moneyapp/brand/mochi-icon.svg` (blue tile `#5B8BFF → #2F58C4`).
+- App icons in `public/` are generated from it: `node scripts/generate-icons.mjs`
+  (icon/apple-touch fill the tile; the maskable variant keeps the mascot inside the 80% safe circle).
+- In-app: `<MochiMascot />` (`src/components/MochiMascot.tsx`) — no tile, optional bob/blink
+  animation (off under reduced motion), `withCoin={false}` for non-money empty states.
+  Used in the Home top bar, the first-run screen and calendar empty states.
+

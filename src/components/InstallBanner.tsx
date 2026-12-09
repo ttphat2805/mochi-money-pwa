@@ -40,7 +40,7 @@ export function InstallBanner() {
     <div
       className="fixed left-4 right-4 z-40"
       style={{
-        bottom: 'calc(72px + env(safe-area-inset-bottom, 0px))',
+        bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))',
         animation: 'slideUp 0.3s ease-out',
       }}
     >
@@ -50,12 +50,12 @@ export function InstallBanner() {
       >
         <Smartphone size={22} className="text-accent-dark shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-white mb-0.5">
+          <p className="text-sm font-semibold text-text mb-0.5">
             Cài Mochi lên màn hình chính
           </p>
-          <p className="text-[12px]" style={{ color: 'rgba(255,255,255,0.6)' }}>
-            Nhấn <strong className="text-white">Chia sẻ</strong> →{' '}
-            <strong className="text-white">Thêm vào màn hình chính</strong>{' '}
+          <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
+            Nhấn <strong className="text-text">Chia sẻ</strong> →{' '}
+            <strong className="text-text">Thêm vào màn hình chính</strong>{' '}
             để dùng offline
           </p>
         </div>

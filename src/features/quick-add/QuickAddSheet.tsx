@@ -173,7 +173,7 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
                 <div className="flex items-center gap-2">
                   {/* Title */}
                   <span className={`text-[11px] font-black tracking-[2px] uppercase ${
-                    isNote ? 'text-sky-400' : 'text-text-hint'
+                    isNote ? 'text-note' : 'text-text-hint'
                   }`}>
                     {isNote ? 'Ghi chú' : 'Chi tiêu'}
                   </span>
@@ -191,7 +191,7 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
                     className="relative flex-shrink-0 flex items-center px-2 -mx-2"
                   >
                     <div className={`relative w-8 h-[18px] rounded-full transition-colors duration-200 ${
-                      isNote ? 'bg-sky-500' : 'bg-white/15'
+                      isNote ? 'bg-note-solid' : 'bg-border2'
                     }`}>
                       <div className={`absolute top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
                         isNote ? 'translate-x-[18px]' : 'translate-x-[2px]'
@@ -214,7 +214,7 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
                     {showNoteTooltip && (
                       <div
                         className="absolute top-6 left-1/2 -translate-x-1/2 z-50 w-[220px] rounded-2xl bg-surface2 border border-border shadow-xl p-3 text-left"
-                        style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}
+                        style={{ boxShadow: '0 8px 32px rgba(var(--shadow-rgb), 0.4)' }}
                       >
                         {/* Arrow */}
                         <div className="absolute -top-1.5 left-1/2 -translate-x-1/2 size-3 rotate-45 bg-surface2" />
