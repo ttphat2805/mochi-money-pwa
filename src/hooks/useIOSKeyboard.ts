@@ -108,7 +108,12 @@ export function useIOSKeyboard() {
         // Keyboard open → the layout viewport keeps its height while vv
         // shrinks, so track vv to keep inputs above the keyboard.
         const keyboardOpen = vv.height < window.innerHeight * KEYBOARD_RATIO
-        if (keyboardOpen) {
+        // Only follow the keyboard for fields inside #root. Sheets are portaled
+        // to <body> and size themselves (useKeyboardInset); shrinking the page
+        // behind them re-laid out the tab bar and every framer `layoutId` pill,
+        // which then sprang up and down on each focus.
+        const fieldInRoot = root.contains(document.activeElement)
+        if (keyboardOpen && fieldInRoot) {
           root.style.top = `${vv.offsetTop}px`
           root.style.bottom = ''
           root.style.height = `${vv.height}px`

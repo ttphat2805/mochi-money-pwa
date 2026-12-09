@@ -20,6 +20,21 @@ import { useEffect, useState, type CSSProperties } from 'react'
 const MIN_KEYBOARD_HEIGHT = 80
 /** vv.height below this share of innerHeight means the soft keyboard is up */
 const KEYBOARD_RATIO = 0.85
+/**
+ * While the keyboard stays up, iOS nudges the viewport by a few px (suggestion
+ * bar, pan) when focus moves between fields — ignore those so the sheet
+ * doesn't twitch.
+ */
+const JITTER_PX = 32
+
+function isJitter(prev: KeyboardInset, next: KeyboardInset): boolean {
+  return (
+    prev.open &&
+    next.open &&
+    Math.abs(prev.inset - next.inset) < JITTER_PX &&
+    Math.abs(prev.viewportHeight - next.viewportHeight) < JITTER_PX
+  )
+}
 
 interface KeyboardInset {
   /** px covered by the keyboard at the bottom of the layout viewport */
@@ -67,9 +82,10 @@ export function useKeyboardInset(enabled = true): KeyboardInset {
       rafId = requestAnimationFrame(() => {
         const next = readInset()
         setState((prev) =>
-          prev.inset === next.inset &&
-          prev.viewportHeight === next.viewportHeight &&
-          prev.open === next.open
+          (prev.inset === next.inset &&
+            prev.viewportHeight === next.viewportHeight &&
+            prev.open === next.open) ||
+          isJitter(prev, next)
             ? prev
             : next,
         )

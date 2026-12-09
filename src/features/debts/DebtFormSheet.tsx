@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react'
-import { motion } from 'framer-motion'
 import { ArrowDownLeft, ArrowUpRight, CalendarDays } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { AmountDisplay } from '@/features/quick-add/AmountDisplay'
@@ -69,19 +68,16 @@ export function DebtFormSheet({
   const isEdit = !!editDebt
   const color = DEBT_COLORS[direction]
   const keyboard = useKeyboardInset(open)
-  // Text field focused → the iOS keyboard is (about to be) up. Checked as well
-  // as the viewport, which iOS 26 home-screen apps don't always report.
-  const [textFocused, setTextFocused] = useState(false)
-  const keyboardOpen = keyboard.open || textFocused
+  // From the viewport only: hiding the numpad on focus too resized the sheet
+  // twice (focus, then keyboard) and made it jump
+  const keyboardOpen = keyboard.open
   const scrollRef = useRef<HTMLDivElement>(null)
   const revealCleanup = useRef<(() => void) | null>(null)
   useEffect(() => () => revealCleanup.current?.(), [])
 
   // Keep the field being typed in visible above the keyboard
   const handleFieldFocus = (e: FocusEvent) => {
-    if (!isTextField(e.target)) return
-    setTextFocused(true)
-    if (!scrollRef.current) return
+    if (!isTextField(e.target) || !scrollRef.current) return
     revealCleanup.current?.()
     revealCleanup.current = revealFieldInContainer(e.target, scrollRef.current)
   }
@@ -100,7 +96,6 @@ export function DebtFormSheet({
     setDueDate(d?.dueDate)
     setNote(d?.note ?? '')
     setPicker(null)
-    setTextFocused(false)
   }, [open, editDebt, defaultDirection, defaultPersonName])
 
   const amount = parseInt(rawDigits, 10) || 0
@@ -190,16 +185,23 @@ export function DebtFormSheet({
           <div
             ref={scrollRef}
             onFocus={handleFieldFocus}
-            onBlur={(e) => {
-              // Focus moving to another field keeps the keyboard up
-              if (!isTextField(e.relatedTarget)) setTextFocused(false)
-            }}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             <div className="flex flex-col gap-4 px-4 pb-4">
               {/* Direction */}
-              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
+              <div className="relative grid grid-cols-2 gap-2 rounded-2xl bg-surface p-1">
+                {/* One pill sliding on transform (CSS) — a framer layoutId pill
+                    re-animated whenever the sheet resized for the keyboard */}
+                <span
+                  aria-hidden
+                  className="absolute top-1 bottom-1 left-1 w-[calc(50%-8px)] rounded-xl transition-[transform,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+                  style={{
+                    background: tint(color, 14),
+                    boxShadow: `inset 0 0 0 1.5px ${tint(color, 40)}`,
+                    transform: direction === 'borrow' ? 'translateX(calc(100% + 8px))' : 'none',
+                  }}
+                />
                 {(['lend', 'borrow'] as const).map((dir) => {
                   const active = direction === dir
                   const c = DEBT_COLORS[dir]
@@ -216,14 +218,6 @@ export function DebtFormSheet({
                       style={{ color: active ? c : 'var(--color-text-muted)' }}
                       aria-pressed={active}
                     >
-                      {active && (
-                        <motion.span
-                          layoutId="debt-dir-pill"
-                          className="absolute inset-0 rounded-xl"
-                          style={{ background: tint(c, 14), boxShadow: `inset 0 0 0 1.5px ${tint(c, 40)}` }}
-                          transition={{ type: 'spring', bounce: 0.15, duration: 0.35 }}
-                        />
-                      )}
                       <Icon size={16} strokeWidth={2.5} className="relative" />
                       <span className="relative">{dir === 'lend' ? 'Mình cho mượn' : 'Mình đi mượn'}</span>
                     </button>
