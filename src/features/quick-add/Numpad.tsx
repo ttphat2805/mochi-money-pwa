@@ -33,12 +33,15 @@ const SHORTCUTS = [
   { label: '+500K', amount: 500000 },
 ]
 
+// Borderless keys with a 1px bottom edge (iOS keyboard style) — the stack of
+// outlined boxes read as clutter
 const KEY_CLASS =
-  'bg-card border border-border flex h-[46px] items-center justify-center rounded-2xl text-[22px] font-bold text-text active:bg-surface2 transition-colors'
+  'bg-card shadow-[0_1px_0_var(--color-border2)] flex h-[46px] items-center justify-center rounded-2xl text-[22px] font-bold text-text active:bg-fill-strong transition-colors'
 const KEY_TAP = { scale: 0.92, transition: { duration: 0.08 } }
-// `min-h-0` overrides the global 44px button min-height; the 40px row keeps the target large
+// `!min-h-0` overrides the global 44px button min-height (without `!` the chips
+// grew to 44px and the 40px row clipped their bottom edge)
 const CHIP_BASE =
-  'shrink-0 h-9 min-h-0 rounded-xl flex items-center border active:scale-90 transition-transform duration-75 touch-manipulation select-none'
+  'shrink-0 h-8 !min-h-0 rounded-full flex items-center active:scale-90 transition-transform duration-75 touch-manipulation select-none'
 
 export function Numpad({
   onDigit,
@@ -92,7 +95,7 @@ export function Numpad({
       {showChipRow && (
         <div
           key={chipMode}
-          className="animate-chip-in h-10 py-0.5 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-hide"
+          className="animate-chip-in h-9 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-hide"
         >
           {chipMode !== 'shortcut'
             ? suggestions.map((value, i) => (
@@ -104,11 +107,7 @@ export function Numpad({
                     onSetAmount?.(value)
                   }}
                   className={`${CHIP_BASE} px-3.5 gap-1.5 text-[13px] font-black`}
-                  style={{
-                    color: accentText,
-                    backgroundColor: tint(accent, 14),
-                    borderColor: tint(accent, 35),
-                  }}
+                  style={{ color: accentText, backgroundColor: tint(accent, 14) }}
                 >
                   {i === 0 && <SuggestionIcon size={12} strokeWidth={2.5} />}
                   {formatSuggestionLabel(value)}
@@ -123,7 +122,7 @@ export function Numpad({
                     triggerHaptic('light')
                     onShortcut(s.amount)
                   }}
-                  className={`${CHIP_BASE} px-3 bg-card text-[12px] font-bold text-text-muted active:bg-surface2 border-border`}
+                  className={`${CHIP_BASE} px-3.5 bg-fill-strong text-[12px] font-bold text-text-muted`}
                 >
                   {s.label}
                 </button>

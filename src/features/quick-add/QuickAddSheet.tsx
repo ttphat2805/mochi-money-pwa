@@ -14,6 +14,7 @@ import { CategoryGrid } from "./CategoryGrid";
 import { DatePickerSheet } from "./DatePickerSheet";
 import { DateSelector } from "./DateSelector";
 import { FloatingSuccessAnimation } from "./FloatingSuccessAnimation";
+import { Switch } from "@/components/ui/switch";
 import { NoteInput } from "./NoteInput";
 import { Numpad } from "./Numpad";
 
@@ -178,26 +179,18 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
                     {isNote ? 'Ghi chú' : 'Chi tiêu'}
                   </span>
 
-                  {/* Compact toggle switch */}
-                  <button
-                    type="button"
-                    onClick={() => {
+                  {/* Shared Switch — a hand-drawn role="switch" button picked up
+                      the global [role=switch] track styles plus the 44px button
+                      min-height, which drew a grey blob behind it */}
+                  <Switch
+                    checked={isNote}
+                    onCheckedChange={() => {
                       triggerHaptic("light");
                       toggleIsNote();
                     }}
-                    role="switch"
-                    aria-checked={isNote}
                     aria-label="Chế độ ghi chú"
-                    className="relative flex-shrink-0 flex items-center px-2 -mx-2"
-                  >
-                    <div className={`relative w-8 h-[18px] rounded-full transition-colors duration-200 ${
-                      isNote ? 'bg-note-solid' : 'bg-border2'
-                    }`}>
-                      <div className={`absolute top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                        isNote ? 'translate-x-[18px]' : 'translate-x-[2px]'
-                      }`} />
-                    </div>
-                  </button>
+                    className="data-[state=checked]:!bg-note-solid"
+                  />
 
                   {/* Info button + popover */}
                   <div className="relative">

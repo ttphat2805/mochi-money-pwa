@@ -22,14 +22,12 @@ export function NoteInput({ value, onChange, onFocusChange }: NoteInputProps) {
     <motion.div
       onClick={() => inputRef.current?.focus()}
       className={cn(
-        "flex items-center gap-2 px-3 rounded-xl cursor-text transition-all duration-200",
-        isFocused || hasValue
-          ? "bg-card border border-border2"
-          : "bg-card/50 border border-dashed border-border"
+        "flex h-10 items-center gap-2 px-3.5 rounded-xl cursor-text border transition-colors duration-200",
+        isFocused ? "bg-card border-accent" : hasValue ? "bg-card border-transparent" : "bg-fill-strong border-transparent"
       )}
     >
       <Pencil
-        size={12}
+        size={14}
         className="shrink-0 transition-colors duration-200"
         style={{ color: isFocused ? accent : 'var(--color-text-hint)' }}
       />

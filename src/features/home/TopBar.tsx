@@ -2,7 +2,6 @@ import { Settings } from 'lucide-react'
 import { usePersonalization } from '@/hooks/usePersonalization'
 import { triggerHaptic } from '@/lib/haptic'
 import { MochiBuddy } from '@/components/MochiBuddy'
-import { SyncIndicator } from './SyncIndicator'
 
 interface TopBarProps {
   onSettingsTap: () => void
@@ -39,21 +38,17 @@ export function TopBar({ onSettingsTap }: TopBarProps) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        {/* Cloud backup status — opens Settings, where the backup card is */}
-        <SyncIndicator onOpen={onSettingsTap} />
-        <button
-          type="button"
-          onClick={() => {
-            triggerHaptic('light')
-            onSettingsTap()
-          }}
-          className="glass-on-accent !min-h-11 flex size-11 shrink-0 items-center justify-center rounded-[16px] active:scale-95 transition-transform"
-          aria-label="Cài đặt"
-        >
-          <Settings className="size-[18px]" />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          triggerHaptic('light')
+          onSettingsTap()
+        }}
+        className="glass-on-accent !min-h-11 flex size-11 shrink-0 items-center justify-center rounded-[16px] active:scale-95 transition-transform"
+        aria-label="Cài đặt"
+      >
+        <Settings className="size-[18px]" />
+      </button>
     </header>
   )
 }

@@ -1,5 +1,17 @@
 import { useState, useEffect } from 'react'
-import { Trash2, Calendar, BookOpen, XIcon } from 'lucide-react'
+import {
+  BookOpen,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  LayoutGrid,
+  Loader2,
+  PencilLine,
+  Trash2,
+  Wallet,
+  XIcon,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -11,9 +23,12 @@ import {
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { CategoryGrid } from '@/features/quick-add/CategoryGrid'
 import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
+import { CategoryIcon } from '@/components/CategoryIcon'
+import { Switch } from '@/components/ui/switch'
+import { formatDateLabel } from '@/hooks/useDatePicker'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { db } from '@/lib/db'
-import { closeButtonClass, cn, formatVND, getDateLabel, getDateNDaysAgo, getTodayString } from '@/lib/utils'
+import { closeButtonClass, cn, formatVND, inkColor, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
 import { PAYMENT_METHODS } from '@/lib/constants'
 import type { Transaction, PaymentMethod } from '@/types'
@@ -27,6 +42,31 @@ interface TransactionDetailSheetProps {
   onClose: () => void
   onUpdated?: () => void
   onDeleted?: () => void
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+
+/** "13:38 · 20/11" — when the transaction was recorded */
+function formatCreatedAt(iso: string): string | null {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+}
+
+/** Small tinted tile in front of each detail row */
+function RowIcon({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        'flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-card text-text-muted',
+        className,
+      )}
+      aria-hidden
+    >
+      {children}
+    </span>
+  )
 }
 
 // ── Main component ────────────────────────────────────────────
@@ -56,6 +96,7 @@ export function TransactionDetailSheet({
   const [isNote, setIsNote] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [categoryOpen, setCategoryOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
   const [initialCategoryId, setInitialCategoryId] = useState<number | null>(null)
@@ -82,6 +123,7 @@ export function TransactionDetailSheet({
     setDate(transaction.date)
     setPaymentMethod(transaction.paymentMethod)
     setIsNote(transaction.isNote ?? false)
+    setCategoryOpen(false)
   }, [transaction, open])
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,13 +147,10 @@ export function TransactionDetailSheet({
   const guardDismiss = open && isDirty && !saving
   const canSave = isDirty && amount > 0 && !!categoryId && !saving
 
-  const today = getTodayString()
-  const yesterday = getDateNDaysAgo(1)
-  const quickDates = [
-    { value: today, label: 'Hôm nay' },
-    { value: yesterday, label: 'Hôm qua' },
-  ]
-  const isQuickDate = date === today || date === yesterday
+  const category = categories.find((c) => c.id === categoryId)
+  const categoryColor = category?.color ?? 'var(--color-accent)'
+  const [dateTitle, dateSub] = date ? formatDateLabel(date).split(' · ') : ['', undefined]
+  const createdLabel = tx?.createdAt ? formatCreatedAt(tx.createdAt) : null
 
   const handleSave = async () => {
     if (!tx?.id || !canSave) return
@@ -217,213 +256,259 @@ export function TransactionDetailSheet({
             </button>
           )}
 
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <div className="px-5 pb-4 flex flex-col gap-4 pt-4">
-              {/* Header */}
-              <div className="flex items-center justify-center -mt-2 mb-2 gap-2">
-                <h2 className="text-[15px] font-semibold text-text">Chỉnh sửa giao dịch</h2>
-                {isNote && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-note bg-note/10 px-2 py-0.5 rounded-full border border-note/20">
-                    <BookOpen size={10} />
-                    Ghi chú
-                  </span>
-                )}
-              </div>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div className="flex flex-col gap-4 px-5 pt-3 pb-4">
+              {/* ── Hero: category + amount ── */}
+              <div className="flex flex-col items-center pt-1 text-center">
+                <p className="text-[13px] font-semibold text-text-muted">Sửa giao dịch</p>
 
-              {/* Amount */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Số tiền
-                </label>
-                <div className="flex items-center gap-2 bg-surface rounded-xl px-4 h-14 border border-transparent focus-within:border-accent transition-colors">
-                  <span className="text-text-muted text-[14px]">−</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light')
+                    setCategoryOpen((v) => !v)
+                  }}
+                  aria-expanded={categoryOpen}
+                  aria-label={`Danh mục: ${category?.name ?? 'chưa chọn'}. Chạm để đổi`}
+                  className="mt-3 flex size-14 items-center justify-center rounded-[20px] transition-transform active:scale-95"
+                  style={{ backgroundColor: tint(categoryColor, 16) }}
+                >
+                  <CategoryIcon icon={category?.icon} size={26} color={inkColor(categoryColor)} />
+                </button>
+
+                {/* Amount — mono digits, so `ch` sizes the field to its text. No
+                    `type`: index.css forces 16px on input[type=text] (iOS zoom
+                    guard), and at 38px iOS doesn't zoom anyway. */}
+                <label className="mt-2 flex items-baseline justify-center gap-1">
+                  <span className="sr-only">Số tiền</span>
                   <input
-                    type="text"
                     inputMode="numeric"
                     enterKeyHint="done"
                     value={amountDisplay}
                     onChange={handleAmountChange}
-                    className="flex-1 bg-transparent text-[20px] font-mono font-semibold outline-none text-text placeholder:text-text-hint"
+                    onFocus={(e) => e.currentTarget.select()}
                     placeholder="0"
+                    style={{ width: `${Math.max(amountDisplay.length, 1) + 0.5}ch` }}
+                    className={cn(
+                      'max-w-[78vw] bg-transparent text-center font-mono text-[38px] font-black leading-tight tracking-tight outline-none placeholder:text-text-hint',
+                      isNote ? 'text-note' : 'text-text',
+                    )}
                   />
-                  <span className="text-text-muted text-[14px]">đ</span>
-                </div>
-              </div>
-
-              {/* Category */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Danh mục
+                  <span className="text-[18px] font-bold text-text-muted">đ</span>
                 </label>
-                <CategoryGrid
-                  categories={[...categories].sort((a, b) => {
-                    if (a.id === initialCategoryId) return -1;
-                    if (b.id === initialCategoryId) return 1;
-                    return 0;
-                  })}
-                  selectedId={categoryId}
-                  onSelect={setCategoryId}
-                />
-              </div>
-
-              {/* Note */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Ghi chú
-                </label>
-                <input
-                  type="text"
-                  enterKeyHint="done"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  onFocus={(e) => {
-                    // Scroll the field into view after keyboard opens (~300ms delay)
-                    const el = e.currentTarget
-                    setTimeout(() => {
-                      const element = el as HTMLElement & { scrollIntoViewIfNeeded?: (alignCenter: boolean) => void }
-                      if (element.scrollIntoViewIfNeeded) {
-                        element.scrollIntoViewIfNeeded(true)
-                      } else {
-                        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-                      }
-                    }, 320)
-                  }}
-                  placeholder="Ghi chú (tùy chọn)"
-                  className="w-full h-12 px-4 rounded-xl bg-surface border border-transparent text-[14px] outline-none focus:border-accent transition-colors"
-                />
-              </div>
-
-              {/* Date */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Ngày
-                </label>
-                <div className="flex gap-2">
-                  {quickDates.map((d) => {
-                    const selected = date === d.value
-                    return (
-                      <button
-                        key={d.value}
-                        type="button"
-                        onClick={() => setDate(d.value)}
-                        aria-pressed={selected}
-                        className={`h-12 px-4 shrink-0 rounded-xl border text-[13px] font-medium transition-colors ${
-                          selected
-                            ? 'bg-accent-bg border-accent text-accent-dark'
-                            : 'bg-surface border-transparent text-text-muted active:bg-surface2'
-                        }`}
-                      >
-                        {d.label}
-                      </button>
-                    )
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setDatePickerOpen(true)}
-                    className={`flex-1 min-w-0 h-12 px-4 rounded-xl border text-[13px] flex items-center gap-2 transition-colors ${
-                      isQuickDate
-                        ? 'bg-surface border-transparent text-text-muted active:bg-surface2'
-                        : 'bg-accent-bg border-accent text-accent-dark font-medium'
-                    }`}
-                  >
-                    <Calendar size={15} className="shrink-0" />
-                    <span className="truncate">
-                      {isQuickDate ? 'Ngày khác' : `${getDateLabel(date)}/${date.slice(0, 4)}`}
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[12px] text-text-muted">
+                  {isNote && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-note/10 px-2 py-0.5 font-bold text-note">
+                      <BookOpen size={11} aria-hidden />
+                      Ghi chú
                     </span>
-                  </button>
+                  )}
+                  {createdLabel && <span>Ghi lúc {createdLabel}</span>}
                 </div>
               </div>
 
-              {/* isNote toggle */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Loại giao dịch
-                </label>
+              {/* ── Category ── */}
+              <section className="rounded-[20px] bg-fill">
                 <button
                   type="button"
-                  onClick={() => setIsNote((v) => !v)}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all ${
-                    isNote ? 'bg-note/10 border-note/25' : 'bg-surface border-transparent'
-                  }`}
+                  onClick={() => {
+                    triggerHaptic('light')
+                    setCategoryOpen((v) => !v)
+                  }}
+                  aria-expanded={categoryOpen}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <BookOpen size={15} className={isNote ? 'text-note' : 'text-text-muted'} />
-                    <span className={`text-[13px] font-medium ${
-                      isNote ? 'text-note' : 'text-text-muted'
-                    }`}>
-                      {isNote ? 'Ghi chú — không tính vào chi tiêu' : 'Chi tiêu bình thường'}
-                    </span>
-                  </div>
-                  <div className={`w-9 h-5 rounded-full relative transition-colors ${
-                    isNote ? 'bg-note-solid' : 'bg-border2'
-                  }`}>
-                    <div className={`absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform ${
-                      isNote ? 'translate-x-4' : 'translate-x-0.5'
-                    }`} />
-                  </div>
+                  <RowIcon>
+                    <LayoutGrid size={16} />
+                  </RowIcon>
+                  <span className="flex-1 text-[14px] font-semibold text-text">Danh mục</span>
+                  <span
+                    className="inline-flex max-w-[50%] items-center gap-1.5 truncate rounded-full px-2.5 py-1 text-[13px] font-bold"
+                    style={{ backgroundColor: tint(categoryColor, 14), color: inkColor(categoryColor) }}
+                  >
+                    <CategoryIcon icon={category?.icon} size={14} color={inkColor(categoryColor)} />
+                    <span className="truncate">{category?.name ?? 'Chọn'}</span>
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className={cn('shrink-0 text-text-hint transition-transform', categoryOpen && 'rotate-180')}
+                    aria-hidden
+                  />
                 </button>
-              </div>
+                {categoryOpen && (
+                  <div className="px-2 pb-2">
+                    <CategoryGrid
+                      compact
+                      categories={[...categories].sort((a, b) => {
+                        if (a.id === initialCategoryId) return -1
+                        if (b.id === initialCategoryId) return 1
+                        return 0
+                      })}
+                      selectedId={categoryId}
+                      onSelect={(id) => {
+                        triggerHaptic('light')
+                        setCategoryId(id)
+                        setCategoryOpen(false)
+                      }}
+                    />
+                  </div>
+                )}
+              </section>
 
-              {/* Payment method chips */}
-              <div>
-                <label className="text-[10px] font-medium text-text-hint uppercase tracking-[1.2px] mb-1.5 block">
-                  Phương thức (tùy chọn)
+              {/* ── Details ── */}
+              <section className="divide-y divide-border rounded-[20px] bg-fill">
+                {/* Note */}
+                <label className="flex items-center gap-3 px-4 py-2">
+                  <RowIcon>
+                    <PencilLine size={16} />
+                  </RowIcon>
+                  <span className="sr-only">Ghi chú</span>
+                  <input
+                    type="text"
+                    enterKeyHint="done"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    onFocus={(e) => {
+                      // Scroll the field into view after the keyboard opens (~300ms)
+                      const el = e.currentTarget as HTMLInputElement & {
+                        scrollIntoViewIfNeeded?: (alignCenter: boolean) => void
+                      }
+                      setTimeout(() => {
+                        if (el.scrollIntoViewIfNeeded) el.scrollIntoViewIfNeeded(true)
+                        else el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+                      }, 320)
+                    }}
+                    placeholder="Thêm ghi chú…"
+                    className="h-10 min-w-0 flex-1 bg-transparent text-[14px] text-text outline-none placeholder:text-text-hint"
+                  />
+                  {note && (
+                    <button
+                      type="button"
+                      onClick={() => setNote('')}
+                      aria-label="Xoá ghi chú"
+                      className="!min-h-0 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-text-hint active:bg-fill-strong"
+                    >
+                      <XIcon size={14} />
+                    </button>
+                  )}
                 </label>
-                <div className="flex gap-2 flex-wrap">
-                  {PAYMENT_METHODS.map((m) => {
-                    const selected = paymentMethod === m.value
-                    return (
-                      <button
-                        key={m.value}
-                        type="button"
-                        onClick={() => setPaymentMethod(selected ? undefined : m.value as PaymentMethod)}
-                        className="h-9 px-4 rounded-full text-[12px] font-medium border transition-colors"
-                        style={{
-                          background: selected ? 'var(--color-accent-bg)' : 'var(--color-surface2)',
-                          borderColor: selected ? 'var(--color-accent)' : 'transparent',
-                          color: selected ? 'var(--color-accent-dark)' : 'var(--color-text-muted)',
-                        }}
-                      >
-                        {m.label}
-                      </button>
-                    )
-                  })}
+
+                {/* Date — the picker has Today / Yesterday shortcuts */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light')
+                    setDatePickerOpen(true)
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left"
+                >
+                  <RowIcon>
+                    <CalendarDays size={16} />
+                  </RowIcon>
+                  <span className="flex-1 text-[14px] font-semibold text-text">Ngày</span>
+                  <span className="text-[14px] font-semibold text-accent-dark">{dateTitle}</span>
+                  {dateSub && <span className="text-[12px] text-text-muted">{dateSub}</span>}
+                  <ChevronRight size={18} className="shrink-0 text-text-hint" aria-hidden />
+                </button>
+
+                {/* Payment method — tap again to clear */}
+                <div className="px-4 py-3">
+                  <div className="mb-2.5 flex items-center gap-3">
+                    <RowIcon>
+                      <Wallet size={16} />
+                    </RowIcon>
+                    <span className="flex-1 text-[14px] font-semibold text-text">Thanh toán</span>
+                    <span className="text-[12px] text-text-hint">Tuỳ chọn</span>
+                  </div>
+                  <div className="flex gap-1.5">
+                    {PAYMENT_METHODS.map((m) => {
+                      const selected = paymentMethod === m.value
+                      return (
+                        <button
+                          key={m.value}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            triggerHaptic('light')
+                            setPaymentMethod(selected ? undefined : (m.value as PaymentMethod))
+                          }}
+                          className={cn(
+                            '!min-h-10 flex-auto whitespace-nowrap rounded-xl px-2.5 text-[13px] font-semibold transition-colors',
+                            selected
+                              ? 'bg-accent text-on-accent shadow-sm'
+                              : 'bg-card text-text-muted active:bg-fill-strong',
+                          )}
+                        >
+                          {m.label}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
+
+                {/* Note-only toggle */}
+                <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                  <RowIcon className={isNote ? 'bg-note/15 text-note' : undefined}>
+                    <BookOpen size={16} />
+                  </RowIcon>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold text-text">Chỉ ghi chú</span>
+                    <span className="block text-[12px] text-text-muted">Lưu lịch sử, không tính vào chi tiêu</span>
+                  </span>
+                  <Switch
+                    checked={isNote}
+                    onCheckedChange={(v) => {
+                      triggerHaptic('light')
+                      setIsNote(v)
+                    }}
+                    aria-label="Chỉ ghi chú, không tính vào chi tiêu"
+                    className="data-[state=checked]:!bg-note-solid"
+                  />
+                </label>
+              </section>
             </div>
           </div>
 
           {/* Actions — pinned below the scroll area so Save is always one tap away */}
           <div
-            className={`shrink-0 grid grid-cols-12 gap-3 px-5 pt-3 border-t border-border bg-card ${
-              keyboardInset > 0 ? 'pb-3' : 'pb-[calc(12px+env(safe-area-inset-bottom))]'
-            }`}
+            className={cn(
+              'flex shrink-0 items-center gap-3 border-t border-border bg-card px-5 pt-3',
+              keyboardInset > 0 ? 'pb-3' : 'pb-[calc(12px+env(safe-area-inset-bottom))]',
+            )}
           >
             <button
               type="button"
-              onClick={() => setDeleteConfirmOpen(true)}
-              className="col-span-4 h-12 rounded-xl bg-danger-bg text-danger transition-all active:scale-[0.92] flex items-center justify-center gap-2 shadow-sm shadow-danger/5 text-[14px] font-medium"
+              onClick={() => {
+                triggerHaptic('medium')
+                setDeleteConfirmOpen(true)
+              }}
+              aria-label="Xoá giao dịch"
+              className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger-bg text-danger transition-transform active:scale-95"
             >
-              <Trash2 size={16} />
-              <span>Xoá</span>
+              <Trash2 size={18} />
             </button>
 
             <button
               type="button"
-              onClick={handleSave}
+              onClick={() => {
+                triggerHaptic('medium')
+                handleSave()
+              }}
               disabled={!canSave}
-              className="col-span-8 h-12 rounded-xl bg-accent text-white text-[15px] font-semibold disabled:opacity-40 transition-all active:scale-[0.98] shadow-lg shadow-black/20 flex items-center justify-center gap-2"
+              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-accent text-[15px] font-bold text-on-accent shadow-lg shadow-accent/25 transition-all active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
             >
               {saving ? (
                 <>
-                  <svg className="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
                   <span>Đang lưu…</span>
                 </>
+              ) : isDirty ? (
+                <>
+                  <Check size={18} strokeWidth={2.5} aria-hidden />
+                  <span>Lưu thay đổi</span>
+                </>
               ) : (
-                <span>{isDirty ? 'Lưu lại' : 'Chưa có thay đổi'}</span>
+                <span>Chưa có thay đổi</span>
               )}
             </button>
           </div>
