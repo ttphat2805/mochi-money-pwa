@@ -76,6 +76,9 @@ export function createMongoStore(uri: string, dbName: string): Store {
     async updateCounter(id, counter) {
       await (await get()).credentials.updateOne({ _id: id }, { $set: { counter } })
     },
+    async hasCredentials(userId) {
+      return (await (await get()).credentials.countDocuments({ userId }, { limit: 1 })) > 0
+    },
     async putBackup(b, keep) {
       const { backups } = await get()
       await backups.insertOne({ ...b })

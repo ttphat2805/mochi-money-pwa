@@ -169,7 +169,9 @@ describe('handleBackup', () => {
     const { body } = await register(deps)
     await handleBackup(backupReq('PUT', body.token, backupJson(1)), deps)
     expect((await handleBackup(backupReq('DELETE', body.token), deps)).status).toBe(204)
-    expect((await handleBackup(backupReq('GET', body.token), deps)).status).toBe(404)
     expect(await store.getCredential('cred-1')).toBeNull()
+    // Deleting revokes the session: no reads, and no re-creating backups
+    expect((await handleBackup(backupReq('GET', body.token), deps)).status).toBe(401)
+    expect((await handleBackup(backupReq('PUT', body.token, backupJson(1)), deps)).status).toBe(401)
   })
 })

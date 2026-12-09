@@ -40,6 +40,8 @@ export interface Store {
   saveCredential(c: StoredCredential): Promise<void>
   getCredential(id: string): Promise<StoredCredential | null>
   updateCounter(id: string, counter: number): Promise<void>
+  /** False once the user's cloud data was deleted — revokes their sessions. */
+  hasCredentials(userId: string): Promise<boolean>
 
   /** Inserts a snapshot and keeps only the newest `keep` for that user. */
   putBackup(b: StoredBackup, keep: number): Promise<void>
@@ -72,6 +74,10 @@ export function createMemoryStore(): Store {
     async updateCounter(id, counter) {
       const c = credentials.get(id)
       if (c) c.counter = counter
+    },
+    async hasCredentials(userId) {
+      for (const c of credentials.values()) if (c.userId === userId) return true
+      return false
     },
     async putBackup(b, keep) {
       backups.push(b)

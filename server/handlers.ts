@@ -10,7 +10,7 @@ import type {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server'
 import type { Store } from './store.js'
-import { issueToken, verifyToken } from './session.js'
+import { issueToken, verifyToken, type Session } from './session.js'
 
 export interface WebAuthnFns {
   generateRegistrationOptions: typeof generateRegistrationOptions
@@ -51,9 +51,15 @@ function originAllowed(request: Request, deps: Deps): boolean {
   return origin !== null && deps.origins.includes(origin)
 }
 
-function userFromAuth(request: Request, deps: Deps, now: Date): string | null {
+/**
+ * Valid token AND the user still has a passkey on record — deleting the
+ * cloud data removes the passkeys, which revokes every outstanding token.
+ */
+async function sessionFromAuth(request: Request, deps: Deps, now: Date): Promise<Session | null> {
   const m = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')
-  return m ? verifyToken(m[1], deps.sessionSecret, now.getTime()) : null
+  const session = m ? verifyToken(m[1], deps.sessionSecret, now.getTime()) : null
+  if (!session) return null
+  return (await deps.store.hasCredentials(session.userId)) ? session : null
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
@@ -180,8 +186,9 @@ export async function handleBackup(request: Request, deps: Deps): Promise<Respon
   // header, never a cookie, so no CSRF); writes must come from our pages.
   if (request.method !== 'GET' && !originAllowed(request, deps)) return fail(403, 'origin_not_allowed')
   const now = deps.now?.() ?? new Date()
-  const userId = userFromAuth(request, deps, now)
-  if (!userId) return fail(401, 'unauthorized')
+  const session = await sessionFromAuth(request, deps, now)
+  if (!session) return fail(401, 'unauthorized')
+  const { userId } = session
 
   switch (request.method) {
     case 'GET': {
@@ -200,7 +207,7 @@ export async function handleBackup(request: Request, deps: Deps): Promise<Respon
       if (transactionCount === null) return fail(400, 'invalid_backup')
       await deps.store.putBackup({ userId, createdAt: now, size, transactionCount, data: raw }, BACKUPS_KEPT)
       // Sliding session: an active device never needs Face ID again
-      return json({ createdAt: now.toISOString(), ...issueToken(userId, deps.sessionSecret, now.getTime()) })
+      return json({ createdAt: now.toISOString(), ...issueToken(userId, deps.sessionSecret, now.getTime(), session.authAt) })
     }
 
     case 'DELETE': {
