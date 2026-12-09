@@ -41,14 +41,6 @@ function isStandalone(): boolean {
   )
 }
 
-/** Physical screen height in CSS px for the current orientation (iOS keeps
- *  screen.width/height in portrait terms). */
-function fullScreenHeight(): number {
-  const { width, height } = window.screen
-  const portrait = window.innerHeight >= window.innerWidth
-  return portrait ? Math.max(width, height) : Math.min(width, height)
-}
-
 /** vv.height below this share of innerHeight means the soft keyboard is up */
 const KEYBOARD_RATIO = 0.85
 
@@ -121,12 +113,13 @@ export function useIOSKeyboard() {
           root.style.bottom = ''
           root.style.height = `${vv.height}px`
         } else if (isStandalone()) {
-          // iOS 26 home-screen apps: even the layout viewport (fixed
-          // bottom:0) stops one status-bar height short of the screen edge.
-          // The app owns the whole screen there, so size #root to it.
+          // iOS 26 home-screen apps (WebKit 301108): 100%, 100dvh and
+          // 100svh — and innerHeight — stop one status-bar height (~59pt)
+          // short of the screen; only 100lvh reaches the bottom edge. html
+          // and body get the same height in index.css, or they clip #root.
           root.style.top = '0'
           root.style.bottom = ''
-          root.style.height = `${Math.max(window.innerHeight, fullScreenHeight())}px`
+          root.style.height = '100lvh'
         } else {
           root.style.top = '0'
           root.style.bottom = '0'
