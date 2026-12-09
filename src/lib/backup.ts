@@ -48,7 +48,7 @@ export interface ImportResult {
 
 // ── Build backup object ────────────────────────────────────────
 
-async function buildBackupData(): Promise<BackupData> {
+export async function buildBackupData(): Promise<BackupData> {
   const safeFetch = async <T,>(table: { toArray: () => Promise<T[]> }): Promise<T[]> => {
     try {
       return await table.toArray()
@@ -138,7 +138,7 @@ export async function exportBackup(): Promise<void> {
 
 // ── Validate ───────────────────────────────────────────────────
 
-function validateBackup(backup: unknown): { valid: boolean; error?: string } {
+export function validateBackup(backup: unknown): { valid: boolean; error?: string } {
   if (!backup || typeof backup !== 'object') {
     return { valid: false, error: 'Định dạng file không đúng' }
   }
@@ -169,7 +169,7 @@ function getMonthRange(transactions: Transaction[]): string {
   return `T${parseInt(fm)} → T${parseInt(lm)}`
 }
 
-function getBackupSummary(backup: BackupData): BackupSummary {
+export function getBackupSummary(backup: BackupData): BackupSummary {
   return {
     exportedAt: backup.exportedAt,
     transactionCount: backup.data.transactions.filter((t) => !t.deletedAt).length,

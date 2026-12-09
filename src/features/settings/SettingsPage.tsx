@@ -3,6 +3,7 @@ import { BackButton } from '@/components/BackButton'
 import { SettingsRow } from './SettingsRow'
 import { SectionLabel } from './SettingsHelpers'
 import { DataSettingsSection } from './DataSettingsSection'
+import { CloudBackupCard } from './CloudBackupCard'
 import { PersonalizationSettings } from './PersonalizationSettings'
 import packageJson from '../../../package.json'
 
@@ -72,6 +73,9 @@ export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFin
         </div>
 
         {/* Dữ liệu */}
+        <SectionLabel>Sao lưu</SectionLabel>
+        <CloudBackupCard />
+
         <SectionLabel>Dữ liệu</SectionLabel>
         <DataSettingsSection />
 

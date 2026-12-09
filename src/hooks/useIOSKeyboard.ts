@@ -33,6 +33,9 @@ function isIOS(): boolean {
   )
 }
 
+/** vv.height below this share of innerHeight means the soft keyboard is up */
+const KEYBOARD_RATIO = 0.85
+
 export function useIOSKeyboard() {
   useEffect(() => {
     // ── Global: blur any focused input when Enter is pressed ──────────────
@@ -88,10 +91,24 @@ export function useIOSKeyboard() {
         const maxW = Math.min(vv.width, 480)
 
         root.style.position = 'fixed'
-        root.style.top = `${vv.offsetTop}px`
         root.style.width = `${maxW}px`
-        root.style.height = `${vv.height}px`
         root.style.maxWidth = '100%'
+
+        // Keyboard closed → fill the whole screen (top:0 + bottom:0). Sizing
+        // to vv.height here left a blank strip under the tab bar in iOS 26
+        // home-screen apps, whose visual viewport excludes the status bar.
+        // Keyboard open → the layout viewport keeps its height while vv
+        // shrinks, so track vv to keep inputs above the keyboard.
+        const keyboardOpen = vv.height < window.innerHeight * KEYBOARD_RATIO
+        if (keyboardOpen) {
+          root.style.top = `${vv.offsetTop}px`
+          root.style.bottom = ''
+          root.style.height = `${vv.height}px`
+        } else {
+          root.style.top = '0'
+          root.style.bottom = '0'
+          root.style.height = 'auto'
+        }
       })
     }
 
@@ -114,6 +131,7 @@ export function useIOSKeyboard() {
       // Reset inline styles on unmount
       root.style.position = ''
       root.style.top = ''
+      root.style.bottom = ''
       root.style.left = ''
       root.style.width = ''
       root.style.height = ''

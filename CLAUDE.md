@@ -5,7 +5,8 @@ Guidance for Claude Code when working in this repository.
 ## Project
 
 **Mochi** — a mobile-first, offline-first personal expense tracker PWA. All data lives in the
-browser (IndexedDB via Dexie); there is no backend. UI copy is **Vietnamese**, currency is **VND**.
+browser (IndexedDB via Dexie); the only server part is the optional passkey cloud backup
+(`api/` + `server/`, see below). UI copy is **Vietnamese**, currency is **VND**.
 
 ## Commands
 
@@ -55,6 +56,26 @@ src/
 - **Heavy screens** (Calendar, Dashboard, Budget) are `lazy()`-loaded with `Suspense`.
 - **Launch params** (`lib/launchParams.ts`): `/?add=35000&cat=cafe`, `/?tab=calendar` — used by
   manifest shortcuts in `vite.config.ts`. Category matching strips Vietnamese diacritics.
+
+## Cloud backup (passkey)
+
+Optional, off by default. Local-first stays the source of truth; when enabled, a full backup
+snapshot (same JSON as "Xuất dữ liệu") is uploaded after changes (debounced 15s, flushed when the
+app is hidden / back online).
+
+- Client: `lib/cloudBackup.ts` (state in `localStorage['cloud-backup']`, Dexie `storagemutated`
+  watcher started in `App.tsx`), `hooks/useCloudBackup.ts`, `features/settings/CloudBackupCard.tsx`,
+  `features/home/CloudRestoreLink.tsx` (empty-state restore).
+- Server: Vercel Functions `api/auth.ts` (passkey register/sign-in via SimpleWebAuthn) and
+  `api/backup.ts` (GET/PUT/DELETE snapshots). Logic lives framework-free in `server/handlers.ts`
+  (unit-tested with `createMemoryStore`); `server/mongoStore.ts` is the MongoDB store.
+- No accounts: a discoverable passkey (iCloud Keychain) identifies the user; the API issues an
+  HMAC session token (180 days, refreshed on every upload). Last 10 snapshots kept per user.
+- Restoring never arms auto-backup until the user confirms, so a fresh empty install can't
+  overwrite the cloud copy.
+- Env vars (Vercel project settings, never `VITE_`): see `.env.example`. Passkeys only work on the
+  domain in `WEBAUTHN_RP_ID` — not on Vercel preview URLs. Plain `npm run dev` has no `/api`;
+  use `vercel dev` with a `.env` to test end to end.
 
 ## Data rules (important)
 

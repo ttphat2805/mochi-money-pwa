@@ -139,6 +139,8 @@
 /* ── Base styles ── */
 html, body {
   height: 100%;
+  /* Anything iOS paints outside #root (e.g. a viewport gap) matches the app */
+  background-color: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;

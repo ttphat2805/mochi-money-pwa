@@ -12,6 +12,7 @@ import { MochiBuddy } from "@/components/MochiBuddy";
 import * as React from "react";
 import { useAppStore } from "@/stores/appStore";
 import { DebtHomeCard } from "@/features/debts/DebtHomeCard";
+import { CloudRestoreLink } from "./CloudRestoreLink";
 
 interface HomePageProps {
   onNavigate: (tab: TabKey) => void;
@@ -74,6 +75,7 @@ export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps)
                 <span className="text-[18px]">+</span>
                 Ghi chi tiêu đầu tiên
               </button>
+              <CloudRestoreLink />
               {/* Debt book works without any spending data */}
               <div className="mt-8 w-[calc(100%+2rem)] text-left">
                 <DebtHomeCard onOpen={onOpenDebts} />

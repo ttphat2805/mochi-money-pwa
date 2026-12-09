@@ -10,6 +10,7 @@ import { seedDefaultCategories } from "@/lib/seed";
 import { useCategoryStore } from "@/stores/categoryStore";
 import { HomePage } from "@/features/home/HomePage";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { startAutoBackup } from "@/lib/cloudBackup";
 
 // ── Lazy-loaded screens ───────────────────────────────────────
 // Only Home ships in the entry chunk. Tabs and pushed screens load on demand;
@@ -115,6 +116,9 @@ function App() {
   useEffect(() => {
     document.title = settings.appName;
   }, [settings.appName]);
+
+  // Cloud backup: upload a snapshot after local changes (no-op until enabled)
+  useEffect(() => startAutoBackup(db.name), []);
 
   // Reminders (recurring + debt due): answer the SW from any screen
   useNotificationBridge();

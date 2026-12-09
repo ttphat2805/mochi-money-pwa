@@ -41,7 +41,7 @@ function NavItem({ icon: Icon, label, active, onClick }: NavItemProps) {
         <motion.span
           layoutId="bottom-nav-active"
           transition={{ type: "spring", stiffness: 500, damping: 38 }}
-          className="absolute bottom-1.5 size-1 rounded-full bg-accent"
+          className="absolute bottom-1 size-1 rounded-full bg-accent"
         />
       )}
     </motion.button>
@@ -74,7 +74,7 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
     >
       {/* Bar attached to the bottom edge, rounded top (soft-UI reference) */}
       <div
-        className="relative flex h-[calc(64px+max(env(safe-area-inset-bottom),8px))] w-full items-start pt-0 pointer-events-auto rounded-t-[28px] bg-card border-t border-border px-2 pb-[max(env(safe-area-inset-bottom),8px)]"
+        className="relative flex h-[calc(56px+max(env(safe-area-inset-bottom)-14px,8px))] w-full items-start pt-0 pointer-events-auto rounded-t-[28px] bg-card border-t border-border px-2 pb-[max(env(safe-area-inset-bottom)-14px,8px)]"
         style={{ boxShadow: "0 -10px 30px -14px rgba(var(--shadow-rgb), 0.35)" }}
       >
         {/* Raised round FAB, ringed in the bar color so it looks cut in */}
