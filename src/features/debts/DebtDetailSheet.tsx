@@ -18,7 +18,7 @@ import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
 import { cn, formatShort, formatVND, getTodayString, parseVNDInput, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
 import { isTextField, revealFieldInContainer } from '@/lib/focus'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { keyboardSheetStyle, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import {
   DEBT_COLORS,
   DEBT_LABELS,
@@ -45,7 +45,7 @@ export function DebtDetailSheet({ view, onClose, onEdit, onDelete, onOpenPerson 
   // (adjusting state during render, per React docs — no effect needed)
   const [shown, setShown] = useState<DebtView | null>(view)
   if (view && view !== shown) setShown(view)
-  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(!!view)
+  const keyboard = useKeyboardInset(!!view)
 
   return (
     // repositionInputs off: vaul's keyboard handling leaves the drawer
@@ -56,10 +56,7 @@ export function DebtDetailSheet({ view, onClose, onEdit, onDelete, onOpenPerson 
         showCloseButton
         className="flex flex-col overflow-hidden rounded-t-2xl bg-bg p-0"
         style={
-          keyboardInset > 0
-            ? // Keyboard open: sit right above it so the payment field stays visible
-              { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
-            : { maxHeight: '92dvh' }
+          keyboardSheetStyle(keyboard) ?? { maxHeight: '92dvh' }
         }
       >
         {/* key resets local UI state (e.g. open pay form) when switching debts */}

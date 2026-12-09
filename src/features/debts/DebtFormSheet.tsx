@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowDownLeft, ArrowUpRight, Banknote, CalendarDays, Package } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, CalendarDays } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { AmountDisplay } from '@/features/quick-add/AmountDisplay'
 import { Numpad } from '@/features/quick-add/Numpad'
@@ -8,7 +8,7 @@ import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
 import { cn, formatVND, getTodayString, parseVNDInput, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
 import { isTextField, revealFieldInContainer } from '@/lib/focus'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { keyboardSheetStyle, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import {
   DEBT_COLORS,
   addDays,
@@ -30,8 +30,6 @@ interface DebtFormSheetProps {
   defaultPersonName?: string
   /** Known names, most recent first — for quick-pick chips */
   personNames: string[]
-  /** Editing a debt that already has payments: money ↔ item would orphan them */
-  lockKind?: boolean
 }
 
 const MAX_DIGITS = 11
@@ -54,9 +52,9 @@ export function DebtFormSheet({
   defaultDirection,
   defaultPersonName,
   personNames,
-  lockKind = false,
 }: DebtFormSheetProps) {
   const [direction, setDirection] = useState<DebtDirection>(defaultDirection)
+  // New debts are always money; item debts (older data) stay editable as items
   const [kind, setKind] = useState<DebtKind>('money')
   const [personName, setPersonName] = useState('')
   const [title, setTitle] = useState('')
@@ -70,15 +68,20 @@ export function DebtFormSheet({
 
   const isEdit = !!editDebt
   const color = DEBT_COLORS[direction]
-  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(open)
-  const keyboardOpen = keyboardInset > 0
+  const keyboard = useKeyboardInset(open)
+  // Text field focused → the iOS keyboard is (about to be) up. Checked as well
+  // as the viewport, which iOS 26 home-screen apps don't always report.
+  const [textFocused, setTextFocused] = useState(false)
+  const keyboardOpen = keyboard.open || textFocused
   const scrollRef = useRef<HTMLDivElement>(null)
   const revealCleanup = useRef<(() => void) | null>(null)
   useEffect(() => () => revealCleanup.current?.(), [])
 
   // Keep the field being typed in visible above the keyboard
   const handleFieldFocus = (e: FocusEvent) => {
-    if (!isTextField(e.target) || !scrollRef.current) return
+    if (!isTextField(e.target)) return
+    setTextFocused(true)
+    if (!scrollRef.current) return
     revealCleanup.current?.()
     revealCleanup.current = revealFieldInContainer(e.target, scrollRef.current)
   }
@@ -97,6 +100,7 @@ export function DebtFormSheet({
     setDueDate(d?.dueDate)
     setNote(d?.note ?? '')
     setPicker(null)
+    setTextFocused(false)
   }, [open, editDebt, defaultDirection, defaultPersonName])
 
   const amount = parseInt(rawDigits, 10) || 0
@@ -172,10 +176,8 @@ export function DebtFormSheet({
           showCloseButton
           className="flex flex-col overflow-hidden rounded-t-2xl bg-bg p-0"
           style={
-            keyboardOpen
-              ? // Keyboard open: sit right above it, scroll inside the visible area
-                { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
-              : { maxHeight: '95dvh' }
+            // Keyboard open: sit right above it, scroll inside the visible area
+            keyboardSheetStyle(keyboard) ?? { maxHeight: '95dvh' }
           }
         >
           <SheetTitle className="px-4 pt-3 pb-3 text-[17px] font-bold text-text">
@@ -188,6 +190,10 @@ export function DebtFormSheet({
           <div
             ref={scrollRef}
             onFocus={handleFieldFocus}
+            onBlur={(e) => {
+              // Focus moving to another field keeps the keyboard up
+              if (!isTextField(e.relatedTarget)) setTextFocused(false)
+            }}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
@@ -223,42 +229,6 @@ export function DebtFormSheet({
                     </button>
                   )
                 })}
-              </div>
-
-              {/* Kind */}
-              <div className="flex gap-2">
-                {(
-                  [
-                    { k: 'money', label: 'Tiền', Icon: Banknote },
-                    { k: 'item', label: 'Đồ vật', Icon: Package },
-                  ] as const
-                ).map(({ k, label, Icon }) => {
-                  const active = kind === k
-                  const disabled = lockKind && !active
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => {
-                        triggerHaptic('light')
-                        setKind(k)
-                      }}
-                      aria-pressed={active}
-                      className={cn(
-                        '!min-h-0 flex h-9 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition-all disabled:opacity-35',
-                        active ? 'border-transparent text-bg' : 'border-border bg-card text-text-muted',
-                      )}
-                      style={active ? { background: color } : undefined}
-                    >
-                      <Icon size={15} strokeWidth={2.3} />
-                      {label}
-                    </button>
-                  )
-                })}
-                {lockKind && (
-                  <span className="self-center text-[11px] text-text-hint">Đã có lần trả, không đổi loại được</span>
-                )}
               </div>
 
               {/* Amount (money) / item name (item) */}

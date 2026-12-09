@@ -1,5 +1,5 @@
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import { keyboardSheetStyle, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useQuickAdd } from "@/hooks/useQuickAdd";
 import { triggerHaptic } from "@/lib/haptic";
 import { cn, formatVND, tint } from "@/lib/utils";
@@ -30,7 +30,7 @@ interface QuickAddSheetProps {
 
 export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
   const { isOpen } = quickAdd;
-  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(isOpen);
+  const keyboard = useKeyboardInset(isOpen);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [successAnim, setSuccessAnim] = useState({
     isVisible: false,
@@ -142,7 +142,7 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
     [sortedCategories, initialCategoryId],
   );
 
-  const keyboardOpen = keyboardInset > 0;
+  const keyboardOpen = keyboard.open;
 
   return (
     <>
@@ -160,10 +160,8 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
             "bg-surface rounded-t-[32px] p-0 shadow-2xl border-none flex flex-col",
           )}
           style={
-            keyboardInset > 0
-              ? // Keyboard open: sit right above it, fill the visible area
-                { bottom: keyboardInset, height: viewportHeight - 12 }
-              : { height: '92dvh', maxHeight: '96dvh' }
+            // Keyboard open: sit right above it, fill the visible area
+            keyboardSheetStyle(keyboard, true) ?? { height: '92dvh', maxHeight: '96dvh' }
           }
         >
           <div className="flex flex-col h-full">

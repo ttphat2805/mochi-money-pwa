@@ -9,7 +9,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { IconPickerSheet } from '@/components/IconPickerSheet'
 import { CategoryIcon } from '@/components/CategoryIcon'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { keyboardSheetStyle, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { formatVND } from '@/lib/utils'
 import type { BudgetCategory } from '@/types'
 
@@ -41,7 +41,7 @@ export function CategoryFormSheet({
   )
   const [isSaving, setIsSaving] = useState(false)
   const [iconPickerOpen, setIconPickerOpen] = useState(false)
-  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(open)
+  const keyboard = useKeyboardInset(open)
 
   // Sync when editCategory changes (sheet opens with different target)
   useEffect(() => {
@@ -99,10 +99,7 @@ export function CategoryFormSheet({
           showCloseButton={true}
           className="rounded-t-3xl bg-card p-0"
           style={
-            keyboardInset > 0
-              ? // Keyboard open: sit right above it, scroll inside the visible area
-                { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
-              : { maxHeight: '90dvh' }
+            keyboardSheetStyle(keyboard) ?? { maxHeight: '90dvh' }
           }
         >
           <SheetTitle className="sr-only">

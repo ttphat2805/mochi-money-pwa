@@ -26,7 +26,7 @@ import { DatePickerSheet } from '@/features/quick-add/DatePickerSheet'
 import { CategoryIcon } from '@/components/CategoryIcon'
 import { Switch } from '@/components/ui/switch'
 import { formatDateLabel } from '@/hooks/useDatePicker'
-import { useKeyboardInset } from '@/hooks/useKeyboardInset'
+import { keyboardSheetStyle, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { db } from '@/lib/db'
 import { closeButtonClass, cn, formatVND, inkColor, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
@@ -100,7 +100,7 @@ export function TransactionDetailSheet({
   const [saving, setSaving] = useState(false)
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false)
   const [initialCategoryId, setInitialCategoryId] = useState<number | null>(null)
-  const { inset: keyboardInset, viewportHeight } = useKeyboardInset(open)
+  const keyboard = useKeyboardInset(open)
 
   // Capture the starting category when the sheet opens to prevent list jumping during selection
   useEffect(() => {
@@ -231,10 +231,7 @@ export function TransactionDetailSheet({
           showCloseButton={!guardDismiss}
           className="rounded-t-3xl bg-card p-0"
           style={
-            keyboardInset > 0
-              ? // Keyboard open: sit right above it so the Save bar stays reachable
-                { bottom: keyboardInset, maxHeight: viewportHeight - 12 }
-              : { maxHeight: '92dvh' }
+            keyboardSheetStyle(keyboard) ?? { maxHeight: '92dvh' }
           }
         >
           <SheetTitle className="sr-only">Chi tiết giao dịch</SheetTitle>
@@ -473,7 +470,7 @@ export function TransactionDetailSheet({
           <div
             className={cn(
               'flex shrink-0 items-center gap-3 border-t border-border bg-card px-5 pt-3',
-              keyboardInset > 0 ? 'pb-3' : 'pb-[calc(12px+env(safe-area-inset-bottom))]',
+              keyboard.open ? 'pb-3' : 'pb-[calc(12px+env(safe-area-inset-bottom))]',
             )}
           >
             <button

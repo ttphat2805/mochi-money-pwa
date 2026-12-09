@@ -6,6 +6,7 @@ import { useDebts } from '@/hooks/useDebts'
 /**
  * Compact liquid-glass entry point to the debt book on Home: open count and
  * due alerts only (amounts live in the debt book itself). Reads only debt tables.
+
  */
 export function DebtHomeCard({ onOpen }: { onOpen: () => void }) {
   const { isLoading, totals } = useDebts()
@@ -18,18 +19,20 @@ export function DebtHomeCard({ onOpen }: { onOpen: () => void }) {
 
   return (
     <div className="px-4">
+      {/* One target: the whole card opens the debt book (the pill is a cue,
+          not a separate button) */}
       <motion.button
         type="button"
         initial={reduce ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: [0.32, 0.72, 0, 1] }}
-        whileTap={{ scale: 0.98 }}
+        whileTap={{ scale: 0.98, transition: { type: 'spring', stiffness: 600, damping: 30 } }}
         onClick={() => {
           triggerHaptic('light')
           onOpen()
         }}
-        aria-label={isEmpty ? 'Mở sổ nợ' : `Sổ nợ, ${totals.openCount} khoản đang mở`}
-        className="liquid-glass w-full rounded-[26px] p-4 text-left"
+        aria-label={isEmpty ? 'Mở sổ nợ để ghi khoản đầu tiên' : `Sổ nợ, ${totals.openCount} khoản đang mở`}
+        className="group liquid-glass w-full rounded-[26px] p-4 text-left"
       >
         {/* ── Header ── */}
         <div className="flex items-center gap-3">
@@ -46,17 +49,15 @@ export function DebtHomeCard({ onOpen }: { onOpen: () => void }) {
               {isEmpty ? 'Cho mượn hay đi mượn, ghi lại để khỏi quên' : `${totals.openCount} khoản đang mở`}
             </p>
           </div>
-          <span className="flex h-8 shrink-0 items-center gap-0.5 rounded-full bg-fill pr-2 pl-3 text-[12px] font-bold text-accent-dark ring-1 ring-border2">
-            {isEmpty ? (
-              <>
-                <Plus size={13} strokeWidth={2.8} aria-hidden /> Ghi
-              </>
-            ) : (
-              <>
-                Xem <ChevronRight size={14} strokeWidth={2.6} aria-hidden />
-              </>
-            )}
-          </span>
+          {isEmpty ? (
+            <span className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-accent pr-3.5 pl-2.5 text-[13px] font-bold text-on-accent shadow-accent transition-transform duration-150 group-active:scale-95">
+              <Plus size={15} strokeWidth={2.8} aria-hidden /> Ghi
+            </span>
+          ) : (
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-fill-strong text-text-muted transition-transform duration-150 group-active:translate-x-0.5">
+              <ChevronRight size={18} strokeWidth={2.4} aria-hidden />
+            </span>
+          )}
         </div>
 
         {/* ── Due alerts ── */}

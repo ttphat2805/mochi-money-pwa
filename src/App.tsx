@@ -323,7 +323,13 @@ function App() {
 
       <QuickAddSheet quickAdd={quickAdd} />
       <InstallBanner />
-      <Toaster position="top-center" />
+      {/* Offset by the safe area so toasts clear the Dynamic Island / notch
+          in the home-screen app (the status bar overlays the page there) */}
+      <Toaster
+        position="top-center"
+        offset={{ top: "calc(env(safe-area-inset-top) + 8px)" }}
+        mobileOffset={{ top: "calc(env(safe-area-inset-top) + 8px)" }}
+      />
       <SpeedInsights />
     </div>
     </MotionConfig>

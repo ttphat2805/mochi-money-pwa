@@ -31,10 +31,6 @@ export function useDebtSheets({ views, personNames, onOpenPerson }: Options) {
     () => (detailId == null ? null : views.find((v) => v.debt.id === detailId) ?? null),
     [detailId, views],
   )
-  const editHasPayments = useMemo(
-    () => !!editDebt && (views.find((v) => v.debt.id === editDebt.id)?.payments.length ?? 0) > 0,
-    [editDebt, views],
-  )
 
   const openAdd = useCallback((direction: DebtDirection, personName?: string) => {
     setEditDebt(undefined)
@@ -56,7 +52,6 @@ export function useDebtSheets({ views, personNames, onOpenPerson }: Options) {
         defaultDirection={formDefaults.direction}
         defaultPersonName={formDefaults.personName}
         personNames={personNames}
-        lockKind={editHasPayments}
       />
 
       <DebtDetailSheet

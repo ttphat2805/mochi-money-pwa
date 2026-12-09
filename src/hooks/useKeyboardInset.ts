@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 
 /**
  * useKeyboardInset
@@ -18,29 +18,39 @@ import { useEffect, useState } from 'react'
 
 // Ignore small viewport changes (iOS toolbar / predictive bar jitter)
 const MIN_KEYBOARD_HEIGHT = 80
+/** vv.height below this share of innerHeight means the soft keyboard is up */
+const KEYBOARD_RATIO = 0.85
 
 interface KeyboardInset {
   /** px covered by the keyboard at the bottom of the layout viewport */
   inset: number
   /** visible viewport height (px) */
   viewportHeight: number
+  /**
+   * Soft keyboard is up. Not the same as `inset > 0`: iOS 26 home-screen apps
+   * may pan the visual viewport all the way down instead, so nothing is
+   * "covered" (inset 0) while the keyboard still takes half the screen.
+   */
+  open: boolean
 }
 
 function readInset(): KeyboardInset {
   const vv = window.visualViewport
-  if (!vv) return { inset: 0, viewportHeight: window.innerHeight }
+  if (!vv) return { inset: 0, viewportHeight: window.innerHeight, open: false }
 
   const covered = window.innerHeight - vv.height - vv.offsetTop
+  const inset = covered >= MIN_KEYBOARD_HEIGHT ? Math.round(covered) : 0
   return {
-    inset: covered >= MIN_KEYBOARD_HEIGHT ? Math.round(covered) : 0,
+    inset,
     viewportHeight: Math.round(vv.height),
+    open: inset > 0 || vv.height < window.innerHeight * KEYBOARD_RATIO,
   }
 }
 
 export function useKeyboardInset(enabled = true): KeyboardInset {
   const [state, setState] = useState<KeyboardInset>(() =>
     typeof window === 'undefined'
-      ? { inset: 0, viewportHeight: 0 }
+      ? { inset: 0, viewportHeight: 0, open: false }
       : readInset(),
   )
 
@@ -58,7 +68,8 @@ export function useKeyboardInset(enabled = true): KeyboardInset {
         const next = readInset()
         setState((prev) =>
           prev.inset === next.inset &&
-          prev.viewportHeight === next.viewportHeight
+          prev.viewportHeight === next.viewportHeight &&
+          prev.open === next.open
             ? prev
             : next,
         )
@@ -86,5 +97,17 @@ export function useKeyboardInset(enabled = true): KeyboardInset {
     }
   }, [enabled])
 
-  return enabled ? state : { inset: 0, viewportHeight: state.viewportHeight }
+  return enabled ? state : { inset: 0, viewportHeight: state.viewportHeight, open: false }
+}
+
+/**
+ * Bottom-sheet style while the keyboard is up: sit on top of it and fit the
+ * visible area below the status bar / Dynamic Island (the status bar overlays
+ * the page in the home-screen app, so the visible top is under it).
+ * `fill` uses a fixed height instead of a cap (Quick Add).
+ */
+export function keyboardSheetStyle(kb: KeyboardInset, fill = false): CSSProperties | undefined {
+  if (!kb.open) return undefined
+  const size = `calc(${kb.viewportHeight}px - env(safe-area-inset-top) - 8px)`
+  return fill ? { bottom: kb.inset, height: size } : { bottom: kb.inset, maxHeight: size }
 }
