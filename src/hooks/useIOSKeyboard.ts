@@ -33,6 +33,22 @@ function isIOS(): boolean {
   )
 }
 
+/** Launched from the home screen (not a Safari tab) */
+function isStandalone(): boolean {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches
+  )
+}
+
+/** Physical screen height in CSS px for the current orientation (iOS keeps
+ *  screen.width/height in portrait terms). */
+function fullScreenHeight(): number {
+  const { width, height } = window.screen
+  const portrait = window.innerHeight >= window.innerWidth
+  return portrait ? Math.max(width, height) : Math.min(width, height)
+}
+
 /** vv.height below this share of innerHeight means the soft keyboard is up */
 const KEYBOARD_RATIO = 0.85
 
@@ -104,6 +120,13 @@ export function useIOSKeyboard() {
           root.style.top = `${vv.offsetTop}px`
           root.style.bottom = ''
           root.style.height = `${vv.height}px`
+        } else if (isStandalone()) {
+          // iOS 26 home-screen apps: even the layout viewport (fixed
+          // bottom:0) stops one status-bar height short of the screen edge.
+          // The app owns the whole screen there, so size #root to it.
+          root.style.top = '0'
+          root.style.bottom = ''
+          root.style.height = `${Math.max(window.innerHeight, fullScreenHeight())}px`
         } else {
           root.style.top = '0'
           root.style.bottom = '0'

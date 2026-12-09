@@ -716,7 +716,7 @@ button, label, .nav-item {
 
 /* ── Home hero (on the accent band) ────────────────────────────
    .hero-card  — liquid-glass stat card in the swipe carousel
-   .hero-coin  — floating "đ" coins + a soft blob behind the hero
+   .hero-coin  — floating "$" coins + a soft blob behind the hero
    All motion is off under prefers-reduced-motion.
 ─────────────────────────────────────────────────────────────── */
 .hero-card {

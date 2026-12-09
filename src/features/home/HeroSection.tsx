@@ -33,8 +33,10 @@ type Floater = {
 
 // Placed in the band's empty corners — clear of the number, label and chips
 const FLOATERS: Floater[] = [
-  { key: 'coin-lg', content: 'coin', size: 44, pos: { right: 26, top: 92 }, dur: 5, delay: 0, tilt: -8 },
-  { key: 'coin-sm', content: 'coin', size: 26, pos: { right: 92, top: 118 }, dur: 6.5, delay: -2, tilt: 10 },
+  // Coins sit in the empty strip right of the trend chip, clear of the cards
+  // below (card tops start ~137px down, float drift is ≤ 7px)
+  { key: 'coin-lg', content: 'coin', size: 40, pos: { right: 22, top: 64 }, dur: 5, delay: 0, tilt: -8 },
+  { key: 'coin-sm', content: 'coin', size: 24, pos: { right: 78, top: 82 }, dur: 6.5, delay: -2, tilt: 10 },
   { key: 'sparkle', content: Sparkles, size: 28, pos: { right: 14, top: 2 }, dur: 4.2, delay: -1, tilt: 12 },
   { key: 'piggy', content: PiggyBank, size: 34, pos: { left: 14, bottom: 2 }, dur: 5.6, delay: -3, tilt: -10 },
   { key: 'receipt', content: Receipt, size: 28, pos: { right: 22, bottom: 6 }, dur: 4.8, delay: -1.5, tilt: 8 },
@@ -53,7 +55,7 @@ function FloatingDecor() {
           '--float-tilt': `${f.tilt}deg`,
         } as React.CSSProperties
         return f.content === 'coin' ? (
-          <span key={f.key} className="hero-float hero-coin" style={{ ...style, fontSize: f.size * 0.44 }}>đ</span>
+          <span key={f.key} className="hero-float hero-coin" style={{ ...style, fontSize: f.size * 0.46 }}>$</span>
         ) : (
           <span key={f.key} className="hero-float hero-bubble" style={style}>
             <f.content size={Math.round(f.size * 0.48)} strokeWidth={2.4} />
