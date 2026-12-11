@@ -1,5 +1,3 @@
-import { trackEvent } from '@/lib/analytics'
-
 // ── PWA install: platform detection + deferred install prompt ──
 // Chrome / Edge / Samsung Internet fire `beforeinstallprompt` once, early in
 // page load. `initInstallPrompt()` is called from main.tsx so the event is
@@ -108,7 +106,6 @@ export function initInstallPrompt(): void {
     deferredPrompt = null
     installedThisSession = true
     emit()
-    trackEvent('app_installed', { platform: getInstallPlatform() })
   })
 }
 

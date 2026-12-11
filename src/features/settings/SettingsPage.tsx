@@ -5,7 +5,6 @@ import { Divider, SectionLabel } from './SettingsHelpers'
 import { DataSettingsSection } from './DataSettingsSection'
 import { CloudBackupCard } from './CloudBackupCard'
 import { PersonalizationSettings } from './PersonalizationSettings'
-import { trackEvent } from '@/lib/analytics'
 import { isStandalone } from '@/lib/pwaInstall'
 import { useAppStore } from '@/stores/appStore'
 import packageJson from '../../../package.json'
@@ -91,10 +90,7 @@ export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFin
                 icon={<Smartphone size={18} className="text-text-muted" />}
                 label="Cài Mochi lên màn hình chính"
                 sublabel="Mở nhanh như app, dùng cả khi offline"
-                onTap={() => {
-                  trackEvent('install_guide_opened', { source: 'settings' })
-                  useAppStore.getState().setInstallGuideOpen(true)
-                }}
+                onTap={() => useAppStore.getState().setInstallGuideOpen(true)}
               />
               <Divider />
             </>

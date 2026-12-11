@@ -19,7 +19,7 @@ export function InstallGuideSheet() {
               Miễn phí, không cần App Store — chỉ mất 10 giây
             </SheetDescription>
           </div>
-          <InstallGuide source="sheet" onInstalled={() => setOpen(false)} />
+          <InstallGuide onInstalled={() => setOpen(false)} />
         </div>
       </SheetContent>
     </Sheet>

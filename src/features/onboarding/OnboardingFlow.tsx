@@ -14,7 +14,6 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { InstallGuide } from '@/components/InstallGuide'
-import { trackEvent } from '@/lib/analytics'
 import { MochiMascot } from '@/components/MochiMascot'
 import { useInstallPrompt } from '@/hooks/useInstallPrompt'
 import { triggerHaptic } from '@/lib/haptic'
@@ -167,7 +166,6 @@ export function OnboardingFlow() {
     closed.current = true
     const startAdding = action === 'start_adding'
     triggerHaptic(startAdding ? 'success' : 'light')
-    trackEvent('onboarding_finished', { action, step: index + 1, platform })
     markOnboardingDone()
     void requestPersistentStorage()
     setOpen(false)
@@ -279,12 +277,13 @@ export function OnboardingFlow() {
               </h1>
               <p className="mx-auto mt-2 max-w-[320px] text-[14px] leading-relaxed text-text-muted">{spec.text}</p>
             </div>
-            {id === 'install' && <InstallGuide
-                source="onboarding"
+            {id === 'install' && (
+              <InstallGuide
                 className="mt-5"
                 showBenefits={false}
                 onInstalled={() => (isLast ? finish('explore') : go(index + 1))}
-              />}
+              />
+            )}
             {id !== 'install' && <div className="h-6 shrink-0" />}
           </motion.div>
         </AnimatePresence>

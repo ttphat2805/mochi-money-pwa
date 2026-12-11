@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Smartphone } from 'lucide-react'
 import { CloseButton } from '@/components/CloseButton'
 import { useInstallPrompt } from '@/hooks/useInstallPrompt'
-import { trackEvent } from '@/lib/analytics'
 import { triggerHaptic } from '@/lib/haptic'
 import { useAppStore } from '@/stores/appStore'
 
@@ -67,7 +66,6 @@ export function InstallBanner() {
           type="button"
           onClick={() => {
             triggerHaptic('light')
-            trackEvent('install_guide_opened', { source: 'banner' })
             openGuide(true)
           }}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"

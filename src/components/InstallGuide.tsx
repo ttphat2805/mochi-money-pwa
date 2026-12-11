@@ -16,7 +16,6 @@ import {
 import { toast } from 'sonner'
 import { useInstallPrompt } from '@/hooks/useInstallPrompt'
 import { triggerHaptic } from '@/lib/haptic'
-import { trackEvent } from '@/lib/analytics'
 import { detectDesktopBrowser, inAppBrowserName, requestPersistentStorage } from '@/lib/pwaInstall'
 import { cn } from '@/lib/utils'
 
@@ -200,8 +199,6 @@ function ManualChromiumSteps({ desktop }: { desktop: boolean }) {
 // ── Main component ────────────────────────────────────────────
 
 interface InstallGuideProps {
-  /** Where the guide is shown, for analytics */
-  source: 'onboarding' | 'sheet'
   /** Called after the native install dialog was accepted */
   onInstalled?: () => void
   /** Show the three benefit tiles (hidden where the caller already sells it) */
@@ -214,7 +211,7 @@ interface InstallGuideProps {
  * browser. Uses the native install dialog where the browser offers one
  * (Android / desktop Chromium), step-by-step instructions everywhere else.
  */
-export function InstallGuide({ source, onInstalled, showBenefits = true, className }: InstallGuideProps) {
+export function InstallGuide({ onInstalled, showBenefits = true, className }: InstallGuideProps) {
   const { platform, canPrompt, justInstalled, promptInstall } = useInstallPrompt()
   const [busy, setBusy] = useState(false)
 
@@ -223,7 +220,6 @@ export function InstallGuide({ source, onInstalled, showBenefits = true, classNa
     setBusy(true)
     const outcome = await promptInstall()
     setBusy(false)
-    trackEvent('install_prompt', { outcome, source })
     if (outcome === 'accepted') {
       triggerHaptic('success')
       void requestPersistentStorage()
