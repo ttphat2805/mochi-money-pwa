@@ -354,7 +354,9 @@ function App() {
           // The intro is optional: if it fails, render nothing rather than
           // taking the whole app down
           <ErrorBoundary key="onboarding" fallback={<OnboardingFailed />}>
-            <Suspense fallback={null}>
+            {/* Opaque cover: React.lazy suspends for a tick even when the chunk
+                is preloaded, and Home must not show through on first run */}
+            <Suspense fallback={<div className="fixed inset-0 z-[60] mx-auto max-w-[480px] bg-bg" />}>
               <OnboardingFlow />
             </Suspense>
           </ErrorBoundary>

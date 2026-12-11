@@ -46,13 +46,24 @@ export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps)
 
   const showHero = !home.isLoading && !isEmpty;
 
+  // Status-bar strip turns solid only once content scrolls under it
+  const [scrolled, setScrolled] = React.useState(false);
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const next = e.currentTarget.scrollTop > 0;
+    if (next !== scrolled) setScrolled(next);
+  };
+
   return (
     // One scroll container: the band header scrolls away with the content,
     // the rounded sheet always reaches the bottom (min-h-full + flex-1).
-    <div className="h-full overflow-y-auto overscroll-contain">
+    <div className="h-full overflow-y-auto overscroll-contain" onScroll={onScroll}>
       <div className="flex min-h-full flex-col">
         {/* Keeps the status bar on color while scrolling (white iOS text) */}
-        <div className="app-statusbar sticky top-0 z-30 shrink-0" aria-hidden />
+        <div
+          className="app-statusbar sticky top-0 z-30 shrink-0"
+          data-scrolled={scrolled || undefined}
+          aria-hidden
+        />
 
         <TopBar onSettingsTap={onSettings} />
         {showHero && renderHero}

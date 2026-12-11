@@ -216,7 +216,8 @@ export function OnboardingFlow() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
-      initial={{ opacity: 0 }}
+      // Appears opaque at once (Home must never flash through); fades out on close
+      initial={false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className="fixed inset-0 z-[60] mx-auto flex max-w-[480px] flex-col bg-bg outline-none"

@@ -411,11 +411,16 @@ body.dev-shell #root::before {
   height: calc(max(env(safe-area-inset-top, 0px), 12px) + 10px);
 }
 
-/* Solid strip under the status bar while Home scrolls (keeps the white
-   iOS status-bar text on color). */
+/* Strip under the status bar on Home. Transparent at the top, so the band's
+   gradient + glow show through with no seam; solid once content scrolls under
+   it (keeps the white iOS status-bar text on color). */
 .app-statusbar {
   height: env(safe-area-inset-top, 0px);
-  background: var(--frame-from);
+  background-color: transparent;
+  transition: background-color 160ms ease-out;
+}
+.app-statusbar[data-scrolled] {
+  background-color: var(--frame-from);
 }
 
 /* The band already clears the status bar — headers inside the sheet only
