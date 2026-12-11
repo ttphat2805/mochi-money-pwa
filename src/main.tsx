@@ -6,8 +6,12 @@ import App from "./App";
 
 import { getPersonalization, applyAccentColor } from './lib/personalization'
 import { applyTheme } from './lib/theme'
+import { initInstallPrompt } from './lib/pwaInstall'
 
 inject();
+
+// Catch Chromium's one-shot `beforeinstallprompt` before React mounts
+initInstallPrompt()
 
 // Apply personalization on app startup (index.html already set data-theme
 // before first paint; applyTheme re-syncs it with the full logic)

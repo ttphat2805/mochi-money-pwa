@@ -1,10 +1,13 @@
-import { HandCoins, House, LayoutGrid, Repeat, Wallet } from 'lucide-react'
+import { HandCoins, House, LayoutGrid, Repeat, Smartphone, Sparkles, Wallet } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { SettingsRow } from './SettingsRow'
-import { SectionLabel } from './SettingsHelpers'
+import { Divider, SectionLabel } from './SettingsHelpers'
 import { DataSettingsSection } from './DataSettingsSection'
 import { CloudBackupCard } from './CloudBackupCard'
 import { PersonalizationSettings } from './PersonalizationSettings'
+import { trackEvent } from '@/lib/analytics'
+import { isStandalone } from '@/lib/pwaInstall'
+import { useAppStore } from '@/stores/appStore'
 import packageJson from '../../../package.json'
 
 interface SettingsPageProps {
@@ -78,6 +81,31 @@ export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFin
 
         <SectionLabel>Dữ liệu</SectionLabel>
         <DataSettingsSection />
+
+        {/* Hướng dẫn */}
+        <SectionLabel>Hướng dẫn</SectionLabel>
+        <div className="bg-card mx-4 rounded-xl overflow-hidden border border-border">
+          {!isStandalone() && (
+            <>
+              <SettingsRow
+                icon={<Smartphone size={18} className="text-text-muted" />}
+                label="Cài Mochi lên màn hình chính"
+                sublabel="Mở nhanh như app, dùng cả khi offline"
+                onTap={() => {
+                  trackEvent('install_guide_opened', { source: 'settings' })
+                  useAppStore.getState().setInstallGuideOpen(true)
+                }}
+              />
+              <Divider />
+            </>
+          )}
+          <SettingsRow
+            icon={<Sparkles size={18} className="text-text-muted" />}
+            label="Xem lại giới thiệu"
+            sublabel="Các tính năng chính của Mochi"
+            onTap={() => useAppStore.getState().setOnboardingOpen(true)}
+          />
+        </div>
 
         {/* Phiên bản */}
         <div className="mt-12 flex flex-col items-center justify-center pb-8 opacity-40">

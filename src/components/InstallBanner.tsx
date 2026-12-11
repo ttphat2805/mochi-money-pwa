@@ -1,65 +1,86 @@
 import { useState, useEffect } from 'react'
 import { Smartphone } from 'lucide-react'
 import { CloseButton } from '@/components/CloseButton'
+import { useInstallPrompt } from '@/hooks/useInstallPrompt'
+import { trackEvent } from '@/lib/analytics'
+import { triggerHaptic } from '@/lib/haptic'
+import { useAppStore } from '@/stores/appStore'
 
-function isIOS(): boolean {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent)
+const DISMISS_KEY = 'install-banner-dismissed'
+const SHOW_DELAY_MS = 3000
+
+function isDismissed(): boolean {
+  try {
+    return localStorage.getItem(DISMISS_KEY) !== null
+  } catch {
+    return false
+  }
 }
 
-function isStandalone(): boolean {
-  return (
-    (navigator as unknown as { standalone?: boolean }).standalone === true ||
-    window.matchMedia('(display-mode: standalone)').matches
-  )
-}
-
-function shouldShowBanner(): boolean {
-  if (isStandalone()) return false
-  if (!isIOS()) return false
-  if (localStorage.getItem('install-banner-dismissed')) return false
-  return true
-}
-
+/**
+ * Small "install Mochi" nudge above the bottom nav. Shown on iOS (share menu)
+ * and wherever the browser offered a native install prompt. Hidden during the onboarding, which has its own
+ * install step, and for the rest of that visit.
+ */
 export function InstallBanner() {
-  const [visible, setVisible] = useState(false)
+  const { platform, canPrompt, justInstalled } = useInstallPrompt()
+  const onboardingShown = useAppStore((s) => s.onboardingShownThisSession)
+  const openGuide = useAppStore((s) => s.setInstallGuideOpen)
+  const [ready, setReady] = useState(false)
+  const [dismissed, setDismissed] = useState(isDismissed)
 
   useEffect(() => {
-    if (!shouldShowBanner()) return
-    const timer = setTimeout(() => setVisible(true), 3000)
+    const timer = setTimeout(() => setReady(true), SHOW_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
 
+  // Android/desktop: only when the browser offers a prompt — Chrome never does
+  // once Mochi is installed, so installed users opening a tab aren't nagged.
+  const installable = canPrompt || platform === 'ios-safari' || platform === 'ios-other'
+  const visible =
+    ready && installable && !justInstalled && !dismissed && !onboardingShown
+
   const dismiss = () => {
-    localStorage.setItem('install-banner-dismissed', '1')
-    setVisible(false)
+    try {
+      localStorage.setItem(DISMISS_KEY, '1')
+    } catch {
+      // Storage blocked — hidden for this visit only
+    }
+    setDismissed(true)
   }
 
   if (!visible) return null
 
   return (
     <div
-      className="fixed left-4 right-4 z-40"
+      className="fixed left-4 right-4 z-40 mx-auto max-w-[448px]"
       style={{
         bottom: 'calc(96px + env(safe-area-inset-bottom, 0px))',
         animation: 'slideUp 0.3s ease-out',
       }}
     >
       <div
-        className="flex items-start gap-3 rounded-2xl p-4 border border-border"
+        className="flex items-center gap-3 rounded-2xl border border-border p-3 pl-4"
         style={{ backgroundColor: 'var(--color-surface2)' }}
       >
-        <Smartphone size={22} className="text-accent-dark shrink-0 mt-0.5" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-text mb-0.5">
-            Cài Mochi lên màn hình chính
-          </p>
-          <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-            Nhấn <strong className="text-text">Chia sẻ</strong> →{' '}
-            <strong className="text-text">Thêm vào màn hình chính</strong>{' '}
-            để dùng offline
-          </p>
-        </div>
-        <CloseButton onClick={dismiss} size="sm" />
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light')
+            trackEvent('install_guide_opened', { source: 'banner' })
+            openGuide(true)
+          }}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <Smartphone size={22} className="shrink-0 text-accent-dark" />
+          <span className="min-w-0 flex-1">
+            <span className="mb-0.5 block text-sm font-semibold text-text">Cài Mochi lên màn hình chính</span>
+            <span className="block text-[12px] text-text-muted">
+              Mở nhanh, dùng offline · <span className="font-semibold text-accent-dark">Xem cách cài</span>
+            </span>
+          </span>
+        </button>
+        <CloseButton onClick={dismiss} size="sm" label="Ẩn gợi ý cài đặt" />
       </div>
     </div>
   )

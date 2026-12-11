@@ -1,4 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from "react";
+import { AnimatePresence } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { MotionConfig } from "framer-motion";
@@ -26,6 +27,7 @@ const loadFinancial = () => import("@/features/settings/FinancialSettingsPage");
 const loadCategoryList = () => import("@/features/settings/CategoryListPage");
 const loadDebtList = () => import("@/features/debts/DebtListPage");
 const loadDebtPerson = () => import("@/features/debts/DebtPersonPage");
+const loadOnboarding = () => import("@/features/onboarding/OnboardingFlow");
 
 const CalendarPage = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarPage })));
 const DashboardPage = lazy(() => loadDashboard().then((m) => ({ default: m.DashboardPage })));
@@ -41,6 +43,8 @@ const FinancialSettingsPage = lazy(() =>
 const CategoryListPage = lazy(() => loadCategoryList().then((m) => ({ default: m.CategoryListPage })));
 const DebtListPage = lazy(() => loadDebtList().then((m) => ({ default: m.DebtListPage })));
 const DebtPersonPage = lazy(() => loadDebtPerson().then((m) => ({ default: m.DebtPersonPage })));
+// First-run only — kept out of the entry chunk
+const OnboardingFlow = lazy(() => loadOnboarding().then((m) => ({ default: m.OnboardingFlow })));
 
 /**
  * Warm the lazy screen chunks once the app is idle, so the first tap on a
@@ -70,6 +74,8 @@ const screenFallback = (
 );
 
 import { InstallBanner } from "@/components/InstallBanner";
+import { InstallGuideSheet } from "@/components/InstallGuideSheet";
+import { consumeOnboardingPop, shouldShowOnboarding } from "@/lib/onboarding";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { checkAndCreateFixedTransactions } from "@/hooks/useFixedExpenses";
 import { useRegisterSW } from "virtual:pwa-register/react";
@@ -96,6 +102,14 @@ type Screen =
   | { id: "debts" }
   | { id: "debtPerson"; personKey: string };
 
+/** Rendered if the intro crashes: close it so the app behaves normally. */
+function OnboardingFailed() {
+  useEffect(() => {
+    useAppStore.getState().setOnboardingOpen(false);
+  }, []);
+  return null;
+}
+
 // ── App ───────────────────────────────────────────────────────
 
 function App() {
@@ -111,6 +125,7 @@ function App() {
   const { loadCategories } = useCategoryStore();
   const quickAdd = useQuickAdd();
   const { settings } = usePersonalization();
+  const onboardingOpen = useAppStore((s) => s.onboardingOpen);
   useIOSKeyboard();
 
   useEffect(() => {
@@ -143,6 +158,9 @@ function App() {
 
   useEffect(() => {
     const handlePopState = () => {
+      // The intro owns this back step (it closes itself), or this pop just
+      // removed its history entry after it closed — leave the stack alone.
+      if (useAppStore.getState().onboardingOpen || consumeOnboardingPop()) return;
       setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
     };
     window.addEventListener("popstate", handlePopState);
@@ -177,6 +195,13 @@ function App() {
         await loadCategories();
         // Run idempotent fixed-expense auto-transaction check on every app open
         void checkAndCreateFixedTransactions();
+        // First visit → intro. Launch shortcuts (/?add=…) skip it this time.
+        // Its chunk is fetched before Home renders, so Home is never usable
+        // for a moment and then covered; if it can't load, skip the intro.
+        if (!hasLaunchParams(window.location.search) && (await shouldShowOnboarding())) {
+          const loaded = await loadOnboarding().then(() => true, () => false);
+          if (loaded) useAppStore.getState().setOnboardingOpen(true);
+        }
         setIsInitialized(true);
       } catch (e) {
         setInitError((e as Error).message);
@@ -323,6 +348,18 @@ function App() {
 
       <QuickAddSheet quickAdd={quickAdd} />
       <InstallBanner />
+      <InstallGuideSheet />
+      <AnimatePresence>
+        {onboardingOpen && (
+          // The intro is optional: if it fails, render nothing rather than
+          // taking the whole app down
+          <ErrorBoundary key="onboarding" fallback={<OnboardingFailed />}>
+            <Suspense fallback={null}>
+              <OnboardingFlow />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+      </AnimatePresence>
       {/* Offset by the safe area so toasts clear the Dynamic Island / notch
           in the home-screen app (the status bar overlays the page there) */}
       <Toaster
