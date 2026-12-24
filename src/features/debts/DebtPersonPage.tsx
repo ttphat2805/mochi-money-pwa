@@ -1,24 +1,23 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, MessageCircleHeart, UserRound } from 'lucide-react'
-import { toast } from 'sonner'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, UserRound } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { formatShort, formatVND } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
 import {
   DEBT_COLORS,
-  buildPersonReminderText,
   formatDebtDate,
   getDebtSubject,
   getSettledDate,
   normalizePersonName,
   planOffset,
 } from '@/lib/debt'
-import { offsetPerson, useDebts, type DebtView } from '@/hooks/useDebts'
+import { offsetPerson, payPerson, useDebts, type DebtView } from '@/hooks/useDebts'
 import { PersonAvatar, KindIcon } from './DebtBits'
 import { DebtRow } from './PersonDebtCard'
 import { AnimatedVND } from './AnimatedVND'
+import { PayActions } from './PayActions'
 import { useDebtSheets } from './useDebtSheets'
 import { itemVariants, listVariants, rowVariants } from './motion'
 
@@ -31,6 +30,7 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
   const { isLoading, views, personNames } = useDebts()
   const sheets = useDebtSheets({ views, personNames })
   const [offsetOpen, setOffsetOpen] = useState(false)
+  const [payAllOpen, setPayAllOpen] = useState(false)
 
   const data = useMemo(() => {
     const mine = views.filter((v) => normalizePersonName(v.debt.personName) === personKey)
@@ -57,12 +57,14 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
       theyOwe: money('lend'),
       iOwe: money('borrow'),
       offsetAmount: offset.amount,
+      moneyCount: moneyOpen.length,
+      // A repayment can't predate the debts it covers
+      lastMoneyDate: moneyOpen.reduce((d, v) => (v.debt.date > d ? v.debt.date : d), ''),
       totalEver: mine.length,
     }
   }, [views, personKey])
 
   const net = data.theyOwe - data.iOwe
-  const hasLendOpen = data.lendOpen.length > 0
   const openItems = data.open.filter((v) => v.debt.kind === 'item').length
   // Nothing but items left: "0đ, hoà" would hide that something is still out
   const onlyItems = openItems > 0 && data.theyOwe === 0 && data.iOwe === 0
@@ -75,20 +77,6 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
         : data.open.length > 0
           ? 'Hai bên đang hoà'
           : 'Đã xong hết, không ai nợ ai'
-
-  const handleRemind = async () => {
-    triggerHaptic('light')
-    const text = buildPersonReminderText(data.name, data.lendOpen)
-    try {
-      if (navigator.share) await navigator.share({ text })
-      else {
-        await navigator.clipboard.writeText(text)
-        toast.success('Đã copy tin nhắn, dán gửi bạn nhé')
-      }
-    } catch (err) {
-      if ((err as DOMException)?.name !== 'AbortError') toast.error('Không chia sẻ được')
-    }
-  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -156,18 +144,21 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
                   </div>
                 )}
 
-                {hasLendOpen && (
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    onClick={handleRemind}
-                    className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-on-accent shadow-accent"
-                  >
-                    <MessageCircleHeart size={17} aria-hidden />
-                    Nhắc khéo
-                  </motion.button>
+                {net !== 0 && (
+                  <div className="mt-4">
+                    <PayActions
+                      remaining={Math.abs(net)}
+                      color={net > 0 ? DEBT_COLORS.lend : DEBT_COLORS.borrow}
+                      minDate={data.lastMoneyDate}
+                      onPay={(amount, date) => payPerson(data.open, amount, date)}
+                      onPayAll={() => {
+                        triggerHaptic('light')
+                        setPayAllOpen(true)
+                      }}
+                    />
+                  </div>
                 )}
-                <div className={`grid grid-cols-2 gap-2 ${hasLendOpen ? 'mt-2' : 'mt-4'}`}>
+                <div className={`grid grid-cols-2 gap-2 ${net !== 0 ? 'mt-2' : 'mt-4'}`}>
                   <QuickAction
                     icon={<ArrowUpRight size={16} strokeWidth={2.75} color={DEBT_COLORS.lend} aria-hidden />}
                     label="Cho mượn"
@@ -250,6 +241,29 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
               : `Sau khi bù trừ: mình còn nợ ${data.name} ${formatVND(-net)}đ.`
         }
         confirmLabel="Bù trừ"
+      />
+
+      <ConfirmDialog
+        open={payAllOpen}
+        onClose={() => setPayAllOpen(false)}
+        variant="warning"
+        onConfirm={async () => {
+          setPayAllOpen(false)
+          triggerHaptic('success')
+          await payPerson(data.open, Infinity)
+        }}
+        title={net > 0 ? `${data.name} trả hết ${formatVND(net)}đ?` : `Trả hết ${data.name} ${formatVND(-net)}đ?`}
+        description={[
+          data.offsetAmount > 0
+            ? `Bù trừ ${formatVND(data.offsetAmount)}đ hai bên nợ nhau, rồi xong cả ${data.moneyCount} khoản tiền.`
+            : data.moneyCount > 1
+              ? `Cả ${data.moneyCount} khoản tiền sẽ được đánh dấu đã trả.`
+              : 'Khoản này sẽ được đánh dấu đã trả.',
+          openItems > 0 && `${openItems} món đồ vẫn còn trong sổ.`,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+        confirmLabel="Trả hết"
       />
     </MotionConfig>
   )

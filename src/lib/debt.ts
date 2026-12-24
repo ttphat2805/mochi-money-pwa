@@ -125,25 +125,6 @@ export function getDebtSubject(debt: Debt): string {
   return debt.title || (debt.amount > 0 ? `${formatVND(debt.amount)}đ` : 'Tiền')
 }
 
-/**
- * Friendly reminder message for the share sheet.
- * Lend → nudge the friend; borrow → a note to self / confirmation to the lender.
- */
-export function buildReminderText(debt: Debt, remaining: number): string {
-  const when = formatDebtDate(debt.date)
-  if (debt.direction === 'lend') {
-    if (debt.kind === 'item') {
-      return `Ê ${debt.personName} ơi, nhớ trả mình ${debt.title || 'món đồ'} mượn hôm ${when} nha 😄`
-    }
-    const what = debt.title ? ` (${debt.title})` : ''
-    return `Ê ${debt.personName} ơi, nhớ vụ ${formatVND(remaining)}đ${what} mượn hôm ${when} nha 😄`
-  }
-  if (debt.kind === 'item') {
-    return `${debt.personName} ơi, mình vẫn nhớ đang mượn ${debt.title || 'đồ'} của bạn từ ${when} nha, sẽ trả sớm 🙏`
-  }
-  return `${debt.personName} ơi, mình còn nợ bạn ${formatVND(remaining)}đ từ ${when} nha, sẽ trả sớm 🙏`
-}
-
 /* ── Settle rules ───────────────────────────────────────── */
 
 /**
@@ -179,45 +160,49 @@ export interface OffsetPlan {
   payments: { debtId: number; amount: number }[]
 }
 
+const sumRemaining = (xs: OffsetCandidate[]) => xs.reduce((s, x) => s + Math.max(0, x.remaining), 0)
+
+/** Spread `amount` over debts, clearing the oldest first. */
+function allocateOldestFirst(debts: OffsetCandidate[], amount: number): OffsetPlan['payments'] {
+  let left = amount
+  const out: OffsetPlan['payments'] = []
+  for (const x of [...debts].sort((a, b) => a.date.localeCompare(b.date) || a.debtId - b.debtId)) {
+    if (left <= 0) break
+    const take = Math.min(left, Math.max(0, x.remaining))
+    if (take > 0) {
+      out.push({ debtId: x.debtId, amount: take })
+      left -= take
+    }
+  }
+  return out
+}
+
 /**
  * When I owe someone and they owe me, cancel out min(both) money.
  * Each side is cleared oldest-first, so the newest debts are what remains.
  */
 export function planOffset(lend: OffsetCandidate[], borrow: OffsetCandidate[]): OffsetPlan {
-  const sum = (xs: OffsetCandidate[]) => xs.reduce((s, x) => s + Math.max(0, x.remaining), 0)
-  const amount = Math.min(sum(lend), sum(borrow))
+  const amount = Math.min(sumRemaining(lend), sumRemaining(borrow))
   if (amount <= 0) return { amount: 0, payments: [] }
-
-  const allocate = (xs: OffsetCandidate[]) => {
-    let left = amount
-    const out: { debtId: number; amount: number }[] = []
-    for (const x of [...xs].sort((a, b) => a.date.localeCompare(b.date) || a.debtId - b.debtId)) {
-      if (left <= 0) break
-      const take = Math.min(left, Math.max(0, x.remaining))
-      if (take > 0) {
-        out.push({ debtId: x.debtId, amount: take })
-        left -= take
-      }
-    }
-    return out
-  }
-
-  return { amount, payments: [...allocate(lend), ...allocate(borrow)] }
+  return { amount, payments: [...allocateOldestFirst(lend, amount), ...allocateOldestFirst(borrow, amount)] }
 }
 
-/* ── Person-level reminder ──────────────────────────────── */
-
-/** One message covering everything a person owes me (money + items). */
-export function buildPersonReminderText(
-  name: string,
-  open: { debt: Debt; remaining: number }[],
-): string {
-  const lend = open.filter((o) => o.debt.direction === 'lend')
-  if (lend.length === 1) return buildReminderText(lend[0].debt, lend[0].remaining)
-  const money = lend.filter((o) => o.debt.kind === 'money').reduce((s, o) => s + o.remaining, 0)
-  const items = lend.filter((o) => o.debt.kind === 'item').map((o) => o.debt.title || 'đồ')
-  const parts = [money > 0 && `${formatVND(money)}đ`, items.length > 0 && items.join(', ')].filter(Boolean)
-  return `Ê ${name} ơi, tổng kết sổ nợ nè: ${parts.join(' + ')} nha 😄`
+/**
+ * One repayment covering several debts with the same person. It goes to the
+ * side that owes more, oldest debt first, and never exceeds the balance.
+ * Paying the whole balance clears both sides: what they owed each other
+ * cancels out.
+ */
+export function planPersonPayment(lend: OffsetCandidate[], borrow: OffsetCandidate[], amount: number): OffsetPlan {
+  const net = sumRemaining(lend) - sumRemaining(borrow)
+  const balance = Math.abs(net)
+  const paid = Math.min(amount, balance)
+  if (paid <= 0) return { amount: 0, payments: [] }
+  if (paid === balance) {
+    const all = [...lend, ...borrow]
+    return { amount: paid, payments: allocateOldestFirst(all, sumRemaining(all)) }
+  }
+  return { amount: paid, payments: allocateOldestFirst(net > 0 ? lend : borrow, paid) }
 }
 
 /* ── Lending history ────────────────────────────────────── */

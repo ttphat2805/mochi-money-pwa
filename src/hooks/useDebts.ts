@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from 'sonner'
 import { db } from '@/lib/db'
-import { getTodayString } from '@/lib/utils'
+import { formatVND, getTodayString } from '@/lib/utils'
 import { useToday } from '@/hooks/useToday'
 import {
   cleanPersonName,
@@ -11,6 +11,7 @@ import {
   getRemaining,
   normalizePersonName,
   planOffset,
+  planPersonPayment,
   settledAtAfterEdit,
   sumPayments,
   type DueState,
@@ -386,6 +387,55 @@ export async function removeDebt(debt: Debt): Promise<void> {
     onAutoClose: finalize,
     onDismiss: finalize,
   })
+}
+
+/**
+ * One repayment for everything open with a person (see planPersonPayment).
+ * Pass Infinity to clear the whole balance.
+ */
+export async function payPerson(open: DebtView[], amount: number, date = getTodayString()): Promise<void> {
+  const ids = open.flatMap((v) => (v.debt.kind === 'money' && v.debt.id != null ? [v.debt.id] : []))
+  const now = new Date().toISOString()
+  const paymentIds: number[] = []
+  const settledIds: number[] = []
+  let paid = 0
+  let cleared = false
+  try {
+    await db.transaction('rw', [db.debts, db.debtPayments], async () => {
+      const fresh = (await Promise.all(ids.map(getOpenDebt))).filter((d) => d !== null)
+      const side = (direction: DebtDirection) =>
+        fresh
+          .filter((d) => d.debt.direction === direction)
+          .map((d) => ({ debtId: d.debt.id!, remaining: d.remaining, date: d.debt.date }))
+      const plan = planPersonPayment(side('lend'), side('borrow'), amount)
+      for (const p of plan.payments) {
+        paymentIds.push((await db.debtPayments.add({ debtId: p.debtId, amount: p.amount, date, createdAt: now })) as number)
+        const remaining = fresh.find((d) => d.debt.id === p.debtId)?.remaining ?? 0
+        if (p.amount >= remaining) {
+          await db.debts.update(p.debtId, { settledAt: now })
+          settledIds.push(p.debtId)
+        }
+      }
+      paid = plan.amount
+      cleared = paid > 0 && settledIds.length === fresh.length
+    })
+    if (paid <= 0) return
+    toast.success(cleared ? 'Xong! Đã trả hết tiền 🎉' : `Đã ghi nhận ${formatVND(paid)}đ`, {
+      action: {
+        label: 'Hoàn tác',
+        onClick: () => {
+          void db
+            .transaction('rw', [db.debts, db.debtPayments], async () => {
+              await db.debtPayments.bulkDelete(paymentIds)
+              for (const id of settledIds) await db.debts.update(id, { settledAt: null })
+            })
+            .catch(() => toast.error('Không hoàn tác được, thử lại nhé'))
+        },
+      },
+    })
+  } catch {
+    toast.error('Không lưu được, thử lại nhé')
+  }
 }
 
 /**

@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   buildLendHistory,
-  buildPersonReminderText,
-  buildReminderText,
   cleanPersonName,
   daysBetween,
   getDueLabel,
@@ -13,6 +11,7 @@ import {
   getSettledDate,
   normalizePersonName,
   planOffset,
+  planPersonPayment,
   settledAtAfterEdit,
   sumPayments,
 } from '@/lib/debt'
@@ -126,21 +125,45 @@ describe('planOffset (bù trừ)', () => {
   })
 })
 
-describe('reminder texts', () => {
-  it('mention the right amount and item', () => {
-    expect(buildReminderText(base, 300_000)).toMatch(/300\.000đ/)
-    expect(buildReminderText({ ...base, kind: 'item', title: 'Sạc MacBook' }, 0)).toMatch(/Sạc MacBook/)
-    expect(buildReminderText({ ...base, direction: 'borrow' }, 500_000)).toMatch(/mình còn nợ bạn 500\.000đ/)
+describe('planPersonPayment', () => {
+  const lend = [
+    { debtId: 1, remaining: 300, date: '2026-12-05' },
+    { debtId: 2, remaining: 200, date: '2026-12-01' },
+  ]
+  const borrow = [{ debtId: 3, remaining: 100, date: '2026-12-03' }]
+  const total = (p: { payments: { amount: number }[] }) => p.payments.reduce((s, x) => s + x.amount, 0)
+
+  it('pays the oldest debt first and carries the rest over', () => {
+    expect(planPersonPayment(lend, [], 250)).toEqual({
+      amount: 250,
+      payments: [
+        { debtId: 2, amount: 200 },
+        { debtId: 1, amount: 50 },
+      ],
+    })
   })
 
-  it('person-level text sums only what they owe me', () => {
-    const text = buildPersonReminderText('Tuấn', [
-      { debt: base, remaining: 300_000 },
-      { debt: { ...base, amount: 200_000 }, remaining: 200_000 },
-      { debt: { ...base, kind: 'item', title: 'Sách' }, remaining: 0 },
-      { debt: { ...base, direction: 'borrow' }, remaining: 999 }, // I owe this — ignored
-    ])
-    expect(text).toMatch(/500\.000đ \+ Sách/)
+  it('never takes more than is owed', () => {
+    const plan = planPersonPayment(lend, [], 9_999)
+    expect(plan.amount).toBe(500)
+    expect(total(plan)).toBe(500)
+  })
+
+  it('a partial payment only touches the side that owes more', () => {
+    expect(planPersonPayment(lend, borrow, 150).payments).toEqual([{ debtId: 2, amount: 150 }])
+    expect(planPersonPayment(borrow, lend, 150).payments).toEqual([{ debtId: 2, amount: 150 }])
+  })
+
+  it('paying the whole balance clears both sides', () => {
+    const plan = planPersonPayment(lend, borrow, 400)
+    expect(plan.amount).toBe(400)
+    expect(plan.payments).toHaveLength(3)
+    expect(total(plan)).toBe(600)
+  })
+
+  it('does nothing when even or without an amount', () => {
+    expect(planPersonPayment(borrow, borrow, 100).payments).toEqual([])
+    expect(planPersonPayment(lend, [], 0).payments).toEqual([])
   })
 })
 
