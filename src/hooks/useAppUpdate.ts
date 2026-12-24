@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { triggerHaptic } from '@/lib/haptic'
+import { coverAndUpdate, revealUpdatedApp } from '@/lib/updateSplash'
 
 /**
  * Registers the service worker and offers new versions through a toast.
@@ -30,6 +32,14 @@ export function useAppUpdate(ready: boolean) {
     return () => document.removeEventListener('visibilitychange', check)
   }, [registration])
 
+  // Second half of the update animation, once the new version is ready
+  useEffect(() => {
+    if (!ready) return
+    void revealUpdatedApp().then((updated) => {
+      if (updated) toast.success('Đã lên bản mới')
+    })
+  }, [ready])
+
   useEffect(() => {
     if (!ready || !needRefresh) return
     toast('Có bản cập nhật mới', {
@@ -37,7 +47,10 @@ export function useAppUpdate(ready: boolean) {
       action: {
         label: 'Cập nhật',
         // Activates the waiting version; the page reloads once it takes over
-        onClick: () => void updateServiceWorker(true),
+        onClick: () => {
+          triggerHaptic('medium')
+          void coverAndUpdate(() => updateServiceWorker(true))
+        },
       },
       // Closes the toast and stays quiet for the rest of this session
       cancel: { label: 'Để sau', onClick: () => {} },

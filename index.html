@@ -45,6 +45,18 @@
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', dark ? '#16244D' : accent);
+        // Reloading into a new version: keep the update cover up (lib/updateSplash.ts)
+        try {
+          if (sessionStorage.getItem('app-updating')) {
+            sessionStorage.removeItem('app-updating');
+            var root = document.documentElement;
+            root.style.setProperty('--boot-accent', accent);
+            root.style.setProperty('--boot-phase', '-' + (Date.now() % 1200) + 'ms');
+            root.setAttribute('data-boot', 'on');
+            // Never trap the user behind it if the app fails to start
+            setTimeout(function () { root.removeAttribute('data-boot'); }, 8000);
+          }
+        } catch (e) {}
       })();
     </script>
 
@@ -66,10 +78,79 @@
         content-visibility: auto;
         contain-intrinsic-size: 1px 160px; /* Placeholder size for LCP */
       }
+
+      /* Update cover (lib/updateSplash.ts). Inline with literal colors: it must
+         paint before the app's stylesheet and scripts have loaded. */
+      #boot-splash { display: none; }
+      html[data-boot] { background: #0A0F1E; }
+      html[data-boot][data-theme="light"] { background: #EEF3FC; }
+      html[data-boot] #boot-splash {
+        position: fixed; inset: 0; z-index: 10000; height: 100lvh;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: #0A0F1E; color: #F8FAFC;
+        font: 700 17px 'Varela Round', 'Nunito Sans', system-ui, sans-serif;
+        touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      html[data-boot][data-theme="light"] #boot-splash { background: #EEF3FC; color: #1B2540; }
+      html[data-boot="in"] #boot-splash { animation: bootIn 260ms ease-out both; }
+      html[data-boot="in"] #boot-splash > div { animation: bootPop 420ms cubic-bezier(0.34, 1.5, 0.64, 1) both; }
+      html[data-boot="out"] #boot-splash { opacity: 0; pointer-events: none; transition: opacity 360ms ease-out; }
+      html[data-boot="out"] #boot-splash > div { transform: scale(1.12); transition: transform 360ms ease-out; }
+      #boot-splash > div { display: flex; flex-direction: column; align-items: center; }
+      #boot-splash p { margin: 22px 0 0; }
+      #boot-splash i {
+        width: 120px; height: 5px; margin-top: 16px; border-radius: 9px; overflow: hidden;
+        background: rgba(120, 145, 200, 0.22);
+      }
+      #boot-splash i::after {
+        content: ''; display: block; width: 40%; height: 100%; border-radius: inherit;
+        background: var(--color-accent, var(--boot-accent, #3A6DF0));
+        animation: bootBar 1200ms ease-in-out infinite; animation-delay: var(--boot-phase, 0ms);
+      }
+      /* --boot-phase is taken from the clock, so the hop goes on where it was
+         when the page reloaded */
+      #boot-splash .hop { transform-origin: 256px 400px; animation: bootHop 1200ms infinite; animation-delay: var(--boot-phase, 0ms); }
+      #boot-splash .shade { transform-origin: 256px 402px; animation: bootShade 1200ms infinite; animation-delay: var(--boot-phase, 0ms); }
+      @keyframes bootIn { from { opacity: 0; } }
+      @keyframes bootPop { from { transform: scale(0.7); } }
+      @keyframes bootHop {
+        0%, 100% { transform: translateY(0) scale(1.06, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+        45% { transform: translateY(-54px) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+        85% { transform: translateY(0) scale(1, 1); animation-timing-function: ease-out; }
+      }
+      @keyframes bootShade { 0%, 85%, 100% { transform: scale(1); opacity: 1; } 45% { transform: scale(0.72); opacity: 0.5; } }
+      @keyframes bootBar { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .hop, #boot-splash .shade, html[data-boot] #boot-splash > div { animation: none !important; transform: none !important; }
+      }
     </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Same artwork as components/MochiMascot.tsx (mood "proud", no coin) -->
+    <div id="boot-splash" role="status">
+      <div>
+        <svg viewBox="110 100 300 325" width="132" height="143" style="overflow: visible" aria-hidden="true">
+          <defs>
+            <linearGradient id="boot-body" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFFFFF" />
+              <stop offset="1" stop-color="#E3EAFB" />
+            </linearGradient>
+          </defs>
+          <ellipse class="shade" cx="256" cy="402" rx="128" ry="16" fill="rgba(40, 72, 140, 0.22)" />
+          <g class="hop">
+            <path d="M120 322 C120 232 182 168 256 168 C330 168 392 232 392 322 C392 378 342 400 256 400 C170 400 120 378 120 322 Z" fill="url(#boot-body)" stroke="rgba(40, 72, 140, 0.12)" stroke-width="3" />
+            <ellipse cx="196" cy="226" rx="38" ry="18" transform="rotate(-28 196 226)" fill="#FFFFFF" opacity="0.95" />
+            <path d="M203 296 q15 -20 30 0 M279 296 q15 -20 30 0" fill="none" stroke="#1B2547" stroke-width="8" stroke-linecap="round" />
+            <ellipse cx="184" cy="326" rx="20" ry="11" fill="#FF8FA8" opacity="0.75" />
+            <ellipse cx="328" cy="322" rx="17" ry="10" fill="#FF8FA8" opacity="0.75" />
+            <path d="M238 316 Q256 346 274 316 Z" fill="#D9536F" stroke="#1B2547" stroke-width="6" stroke-linejoin="round" />
+          </g>
+        </svg>
+        <p>Đang cập nhật…</p>
+        <i></i>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
