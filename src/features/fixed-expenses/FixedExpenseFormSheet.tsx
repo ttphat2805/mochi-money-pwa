@@ -186,7 +186,7 @@ export function FixedExpenseFormSheet({
           <div className="flex flex-col gap-4 px-4 pb-4">
             {/* Name */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Tên chi phí
               </span>
               <input
@@ -203,18 +203,18 @@ export function FixedExpenseFormSheet({
 
             {/* Pay day */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Ngày thanh toán hằng tháng
               </span>
               <DayOfMonthPicker value={form.payDay} onChange={form.setPayDay} />
-              <p className="text-text-hint text-[10px]">
+              <p className="text-text-hint text-[11px]">
                 Tháng ngắn hơn sẽ dùng ngày cuối tháng
               </p>
             </div>
 
             {/* Category */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Danh mục
               </span>
               <CategoryGrid
@@ -226,7 +226,7 @@ export function FixedExpenseFormSheet({
 
             {/* Note */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Ghi chú
               </span>
               <input

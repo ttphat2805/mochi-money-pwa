@@ -13,6 +13,8 @@ import * as React from "react";
 import { useAppStore } from "@/stores/appStore";
 import { DebtHomeCard } from "@/features/debts/DebtHomeCard";
 import { CloudRestoreLink } from "./CloudRestoreLink";
+import { BackupNudge } from "./BackupNudge";
+import { useBackupNudge } from "@/hooks/useBackupNudge";
 
 interface HomePageProps {
   onNavigate: (tab: TabKey) => void;
@@ -23,6 +25,7 @@ interface HomePageProps {
 export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps) {
   const home = useHomeData();
   const { openQuickAdd } = useAppStore();
+  const backupNudge = useBackupNudge();
   const showSkeleton = useShouldShowSkeleton(home.isLoading);
 
   const isEmpty =
@@ -107,8 +110,11 @@ export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps)
                 <DebtHomeCard onOpen={onOpenDebts} />
               </div>
 
-              {/* Recurring items for today */}
-              {(!home.hasAnyRecurring || home.recurringItems.length > 0) && (
+              {backupNudge.visible && <BackupNudge nudge={backupNudge} />}
+
+              {/* Recurring items for today. Its "set one up" hint waits while the
+                  backup card is up: one suggestion at a time */}
+              {((!home.hasAnyRecurring && !backupNudge.visible) || home.recurringItems.length > 0) && (
                 <RecurringSection
                   items={home.recurringItems}
                   onToggle={home.toggleRecurring}

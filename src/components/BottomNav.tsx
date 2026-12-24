@@ -35,7 +35,7 @@ function NavItem({ icon: Icon, label, active, onClick }: NavItemProps) {
       }`}
     >
       <Icon size={21} strokeWidth={active ? 2.5 : 2} />
-      <span className="text-[10px] font-bold leading-none">{label}</span>
+      <span className="text-[11px] font-bold leading-none">{label}</span>
       {/* Sliding active dot — shared layoutId animates between tabs */}
       {active && (
         <motion.span
@@ -103,7 +103,7 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 4, scale: 0.8 }}
                 transition={{ duration: 0.2 }}
-                className="absolute -top-2.5 -right-3 bg-text text-card text-[9px] font-black px-1.5 py-0.5 rounded-full leading-tight pointer-events-none whitespace-nowrap border-2 border-card"
+                className="absolute -top-2.5 -right-3 bg-text text-card text-[10px] font-black px-1.5 py-0.5 rounded-full leading-tight pointer-events-none whitespace-nowrap border-2 border-card"
               >
                 {calendarSelectedDay
                   ? calendarSelectedDay.slice(8) + '/' + calendarSelectedDay.slice(5, 7)

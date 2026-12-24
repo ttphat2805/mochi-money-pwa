@@ -111,7 +111,7 @@ export function NotificationSettings() {
 
       {/* iOS 16.4 footnote */}
       {isSupported && (
-        <p className="mx-4 mt-2 text-text-hint text-[10px]">
+        <p className="mx-4 mt-2 text-text-hint text-[11px]">
           Yêu cầu iOS 16.4+ và cài app lên màn hình chính
         </p>
       )}

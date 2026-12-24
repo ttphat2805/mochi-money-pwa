@@ -133,7 +133,7 @@ function DetailBody({
               {onOpenPerson && <ChevronRight size={16} className="text-text-hint" />}
             </p>
             <span
-              className="mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+              className="mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold"
               style={{ color, background: tint(color, 14) }}
             >
               {DEBT_LABELS[debt.direction].long}
@@ -145,7 +145,7 @@ function DetailBody({
         <div className="mx-4 mt-4 rounded-[22px] border border-border p-4" style={{ background: `linear-gradient(160deg, ${tint(color, 12)}, transparent 70%), var(--color-card)` }}>
           {isMoney ? (
             <>
-              <p className="text-[10px] font-bold uppercase tracking-[1.2px] text-text-muted">
+              <p className="text-[11px] font-bold uppercase tracking-[1.2px] text-text-muted">
                 {isSettled ? 'Đã trả hết' : 'Còn lại'}
               </p>
               <p className="font-num mt-1 text-[34px] font-black leading-none tracking-tight" style={{ color: isSettled ? 'var(--color-text-muted)' : color }}>
@@ -252,7 +252,7 @@ function DetailBody({
         {/* Payment history */}
         {isMoney && payments.length > 0 && (
           <div className="mx-4 mt-5">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[1.2px] text-text-hint">Lịch sử trả</p>
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[1.2px] text-text-hint">Lịch sử trả</p>
             <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
               {payments.map((p) => (
                 <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">

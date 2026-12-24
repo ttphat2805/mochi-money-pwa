@@ -216,7 +216,7 @@ export const HeroSection = React.memo(({
             <span className="mt-1 text-[18px] font-bold text-white/75">đ</span>
             <span
               className="font-num min-w-0 leading-none font-black tracking-tighter tabular-nums"
-              style={{ fontSize, textShadow: '0 4px 16px rgba(0,0,0,0.15)' }}
+              style={{ fontSize: `min(${fontSize}px, ${((fontSize / 375) * 100).toFixed(1)}vw)`, textShadow: '0 4px 16px rgba(0,0,0,0.15)' }}
             >
               {sign}<CountUp value={heroTarget} format={formatVND} />
             </span>

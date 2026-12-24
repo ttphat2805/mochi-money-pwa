@@ -269,7 +269,7 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
             {/* ── Scrollable: Categories ONLY ── */}
             <div className="flex-1 overflow-y-auto scrollbar-hide px-5 min-h-0">
               {/* Category label */}
-              <span className="text-text-muted text-[10px] font-black uppercase tracking-[1.5px] block mb-1.5">
+              <span className="text-text-muted text-[11px] font-black uppercase tracking-[1.5px] block mb-1.5">
                 Danh mục
               </span>
 

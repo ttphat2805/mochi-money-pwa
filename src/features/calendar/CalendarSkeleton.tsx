@@ -32,7 +32,7 @@ export function CalendarSkeleton({ weeks, visible }: CalendarSkeletonProps) {
             {WEEKDAY_HEADERS.map((h) => (
               <div
                 key={h}
-                className="text-center text-[10px] font-bold tracking-wider py-1 opacity-80 text-text-hint"
+                className="text-center text-[11px] font-bold tracking-wider py-1 opacity-80 text-text-hint"
               >
                 {h}
               </div>
@@ -47,7 +47,7 @@ export function CalendarSkeleton({ weeks, visible }: CalendarSkeletonProps) {
 
           {/* Legend row placeholder — same text metrics as the real legend */}
           <div className="flex items-center justify-end gap-1.5 mt-3 pr-1 invisible" aria-hidden>
-            <span className="text-[9px] font-medium">Ít</span>
+            <span className="text-[11px] font-medium">Ít</span>
             <span className="size-2.5" />
           </div>
         </div>
@@ -60,7 +60,7 @@ export function CalendarSkeleton({ weeks, visible }: CalendarSkeletonProps) {
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="glass rounded-[20px] p-3.5 flex flex-col gap-2.5">
               <div className="size-8 rounded-[10px] bg-surface2/60" />
-              <p className="text-[10px] font-bold leading-none invisible">0</p>
+              <p className="text-[11px] font-bold leading-none invisible">0</p>
               <div className="invisible">
                 <p className="font-num text-[17px] font-black leading-none">0</p>
                 <p className="text-[9.5px] mt-1 font-semibold">0</p>

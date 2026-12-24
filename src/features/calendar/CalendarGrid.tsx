@@ -201,7 +201,7 @@ export function CalendarGrid({
         {WEEKDAY_HEADERS.map((h, i) => (
           <div
             key={h}
-            className="text-center text-[10px] font-bold tracking-wider py-1 opacity-80"
+            className="text-center text-[11px] font-bold tracking-wider py-1 opacity-80"
             style={{
               color: i === 6 ? 'var(--color-danger)' : 'var(--color-text-hint)',
             }}
@@ -245,7 +245,7 @@ export function CalendarGrid({
 
       {/* Heat legend — explains the tint intensity */}
       <div className="flex items-center justify-end gap-1.5 mt-3 pr-1" aria-hidden>
-        <span className="text-[9px] text-text-hint font-medium">Ít</span>
+        <span className="text-[11px] text-text-hint font-medium">Ít</span>
         {HEAT_BG.slice(1).map((bg) => (
           <span
             key={bg}
@@ -253,7 +253,7 @@ export function CalendarGrid({
             style={{ background: bg }}
           />
         ))}
-        <span className="text-[9px] text-text-hint font-medium">Nhiều</span>
+        <span className="text-[11px] text-text-hint font-medium">Nhiều</span>
       </div>
       </div>
     </div>

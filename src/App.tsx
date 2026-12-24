@@ -69,19 +69,15 @@ function preloadScreens() {
   for (const load of loaders) load().catch(() => {});
 }
 
-const screenFallback = (
-  <div className="flex h-full items-center justify-center text-sm text-text-muted">
-    Đang tải...
-  </div>
-);
-
 import { CuteDecor } from "@/components/CuteDecor";
+import { ScreenLoading } from "@/components/ScreenLoading";
 import { InstallBanner } from "@/components/InstallBanner";
 import { InstallGuideSheet } from "@/components/InstallGuideSheet";
 import { consumeOnboardingPop, shouldShowOnboarding } from "@/lib/onboarding";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { checkAndCreateFixedTransactions } from "@/hooks/useFixedExpenses";
 import { useAppUpdate } from "@/hooks/useAppUpdate";
+import { revealApp } from "@/lib/updateSplash";
 import { forgetScroll, useScrollMemory } from "@/hooks/useScrollMemory";
 import { usePersonalization } from "@/hooks/usePersonalization";
 import { useIOSKeyboard } from "@/hooks/useIOSKeyboard";
@@ -212,6 +208,7 @@ function App() {
         }
         setIsInitialized(true);
       } catch (e) {
+        void revealApp(); // or the launch cover would hide the message
         setInitError((e as Error).message);
       }
     };
@@ -270,13 +267,8 @@ function App() {
     );
   }
 
-  if (!isInitialized) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <p className="text-text-muted text-sm">Đang tải...</p>
-      </div>
-    );
-  }
+  // The launch cover in index.html is still up
+  if (!isInitialized) return null;
 
   // Determine if bottom nav should show (only on main tab screens)
   const showBottomNav = current.id === "main";
@@ -362,7 +354,7 @@ function App() {
         }`}
       >
         <ErrorBoundary>
-          <Suspense fallback={screenFallback}>{renderScreen()}</Suspense>
+          <Suspense fallback={<ScreenLoading />}>{renderScreen()}</Suspense>
         </ErrorBoundary>
       </div>
 

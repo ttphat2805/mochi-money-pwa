@@ -61,7 +61,7 @@ function VNDInput({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+      <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
         {label}
       </span>
       <div className="border-border flex items-center rounded-xl border bg-card px-4 py-3 gap-2 focus-within:border-accent transition-colors">
@@ -231,7 +231,7 @@ function ExtraIncomeSection({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+        <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
           Thu nhập phụ tháng này
         </span>
         <button
@@ -600,7 +600,7 @@ export function FinancialSettingsPage({ onBack }: FinancialSettingsPageProps) {
           <div className="flex flex-col gap-5 px-4 pt-4">
             {/* Section 1 — Income & Saving */}
             <div className="flex flex-col gap-3">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Thu nhập & Tiết kiệm
               </span>
               <VNDInput

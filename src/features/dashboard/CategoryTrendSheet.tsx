@@ -237,7 +237,7 @@ function Bar({
       {!compact && (
         <span
           className={cn(
-            'font-num text-[10px] font-bold',
+            'font-num text-[11px] font-bold',
             isHigh ? 'text-danger-text' : isLow ? 'text-success' : isSelected ? 'text-text' : 'text-text-hint',
           )}
         >
@@ -262,7 +262,7 @@ function Bar({
       </div>
       <span
         className={cn(
-          'text-[10px] font-bold',
+          'text-[11px] font-bold',
           compact && isHigh ? 'text-danger-text' : compact && isLow ? 'text-success' : isSelected ? 'text-text' : 'text-text-hint',
         )}
       >
@@ -280,7 +280,7 @@ function Stat({ label, value, sub, icon, tone }: { label: string; value: string;
         {label}
       </p>
       <p className="mt-0.5 font-num text-[16px] font-black text-text">{value}</p>
-      <p className="text-[10px] font-medium text-text-hint">{sub}</p>
+      <p className="text-[11px] font-medium text-text-hint">{sub}</p>
     </div>
   )
 }

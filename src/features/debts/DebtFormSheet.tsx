@@ -40,7 +40,7 @@ const DUE_PRESETS: { label: string; days: number | null }[] = [
   { label: '1 tháng', days: 30 },
 ]
 
-const LABEL_CLASS = 'text-text-hint text-[10px] font-bold uppercase tracking-[1.2px]'
+const LABEL_CLASS = 'text-text-hint text-[11px] font-bold uppercase tracking-[1.2px]'
 const INPUT_CLASS =
   'w-full rounded-xl border border-border bg-surface px-4 py-3 text-[14px] text-text outline-none transition-colors placeholder:text-text-hint focus:border-border2'
 

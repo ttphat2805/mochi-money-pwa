@@ -64,7 +64,7 @@ export function CategoryGrid({
 
               <span
                 className={cn(
-                  "text-[10px] font-black leading-tight line-clamp-2",
+                  "text-[11px] font-black leading-tight line-clamp-2",
                   isSelected ? "text-white" : "text-text",
                 )}
               >
@@ -90,7 +90,7 @@ export function CategoryGrid({
             <Plus size={14} strokeWidth={3} style={{ color: accentColor }} />
           </div>
           <span
-            className="text-[10px] font-black uppercase tracking-tight text-center px-1"
+            className="text-[11px] font-black uppercase tracking-tight text-center px-1"
             style={{ color: 'var(--color-accent-dark)' }}
           >
             Thêm mới

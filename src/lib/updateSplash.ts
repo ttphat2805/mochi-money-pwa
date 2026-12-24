@@ -1,10 +1,11 @@
 /**
- * Full-screen "updating" cover shown while the app swaps to a new version.
+ * Full-screen cover shown while the app starts or swaps to a new version.
  *
  * The element and its styles live in index.html, not in React: the same cover
  * has to be on screen before the reload and from the first paint after it, so
  * the switch looks like one continuous animation instead of a white flash.
- * `html[data-boot]` drives it: "in" (fading in), "on" (after the reload), "out".
+ * `html[data-boot]` drives it: "in" (fading in), "on" (after the reload), "out",
+ * or "start" for a normal launch.
  */
 
 /** Set right before the reload; read by the inline script in index.html */
@@ -37,8 +38,10 @@ export async function coverAndUpdate(activate: () => Promise<void>) {
   await activate()
 }
 
-/** After the reload: reveal the new version. Resolves to true if it was an update. */
-export async function revealUpdatedApp(): Promise<boolean> {
+/** The app is ready: lift the cover. Resolves to true if this was an update. */
+export async function revealApp(): Promise<boolean> {
+  // Normal launch: get out of the way at once
+  if (root().getAttribute('data-boot') === 'start') root().removeAttribute('data-boot')
   if (root().getAttribute('data-boot') !== 'on') return false
   await wait(SETTLE_MS)
   root().setAttribute('data-boot', 'out')

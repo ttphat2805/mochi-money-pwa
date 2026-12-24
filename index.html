@@ -20,15 +20,10 @@
     <!-- SEO -->
     <meta name="description" content="Mochi — ứng dụng quản lý chi tiêu cá nhân, ghi chép nhanh gọn, theo dõi ngân sách hằng ngày" />
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Nunito+Sans:wght@400;500;600;700&family=Varela+Round&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
+    <!-- Fonts used by the first screen (declared in src/assets/fonts/fonts.css) -->
+    <link rel="preload" href="/src/assets/fonts/nunito-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/nunito-sans-vietnamese.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     <title>Mochi</title>
 
@@ -45,18 +40,20 @@
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', dark ? '#16244D' : accent);
-        // Reloading into a new version: keep the update cover up (lib/updateSplash.ts)
+        // Cover until the app is ready (lib/updateSplash.ts): "on" when reloading
+        // into a new version, "start" for a normal launch
+        var root = document.documentElement, updating = false;
         try {
-          if (sessionStorage.getItem('app-updating')) {
-            sessionStorage.removeItem('app-updating');
-            var root = document.documentElement;
-            root.style.setProperty('--boot-accent', accent);
-            root.style.setProperty('--boot-phase', '-' + (Date.now() % 1200) + 'ms');
-            root.setAttribute('data-boot', 'on');
-            // Never trap the user behind it if the app fails to start
-            setTimeout(function () { root.removeAttribute('data-boot'); }, 8000);
-          }
+          updating = !!sessionStorage.getItem('app-updating');
+          sessionStorage.removeItem('app-updating');
         } catch (e) {}
+        root.style.setProperty('--boot-accent', accent);
+        if (updating) root.style.setProperty('--boot-phase', '-' + (Date.now() % 1200) + 'ms');
+        root.setAttribute('data-boot', updating ? 'on' : 'start');
+        // Never trap the user behind it if the app fails to start
+        addEventListener('load', function () {
+          setTimeout(function () { root.removeAttribute('data-boot'); }, 8000);
+        });
       })();
     </script>
 
@@ -79,7 +76,7 @@
         contain-intrinsic-size: 1px 160px; /* Placeholder size for LCP */
       }
 
-      /* Update cover (lib/updateSplash.ts). Inline with literal colors: it must
+      /* Launch / update cover (lib/updateSplash.ts). Inline with literal colors: it must
          paint before the app's stylesheet and scripts have loaded. */
       #boot-splash { display: none; }
       html[data-boot] { background: #0A0F1E; }
@@ -96,6 +93,10 @@
       html[data-boot="in"] #boot-splash > div { animation: bootPop 420ms cubic-bezier(0.34, 1.5, 0.64, 1) both; }
       html[data-boot="out"] #boot-splash { opacity: 0; pointer-events: none; transition: opacity 360ms ease-out; }
       html[data-boot="out"] #boot-splash > div { transform: scale(1.12); transition: transform 360ms ease-out; }
+      /* Normal launch: usually over before Mochi would show, so nothing flashes */
+      html[data-boot="start"] #boot-splash > div { animation: bootIn 240ms ease-out 350ms both; }
+      #boot-splash .opening, html[data-boot="start"] #boot-splash .updating { display: none; }
+      html[data-boot="start"] #boot-splash .opening { display: block; }
       #boot-splash > div { display: flex; flex-direction: column; align-items: center; }
       #boot-splash p { margin: 22px 0 0; }
       #boot-splash i {
@@ -147,7 +148,8 @@
             <path d="M238 316 Q256 346 274 316 Z" fill="#D9536F" stroke="#1B2547" stroke-width="6" stroke-linejoin="round" />
           </g>
         </svg>
-        <p>Đang cập nhật…</p>
+        <p class="updating">Đang cập nhật…</p>
+        <p class="opening">Mochi tới liền…</p>
         <i></i>
       </div>
     </div>

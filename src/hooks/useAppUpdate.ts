@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { triggerHaptic } from '@/lib/haptic'
-import { coverAndUpdate, revealUpdatedApp } from '@/lib/updateSplash'
+import { coverAndUpdate, revealApp } from '@/lib/updateSplash'
 
 /**
  * Registers the service worker and offers new versions through a toast.
@@ -32,10 +32,10 @@ export function useAppUpdate(ready: boolean) {
     return () => document.removeEventListener('visibilitychange', check)
   }, [registration])
 
-  // Second half of the update animation, once the new version is ready
+  // Lift the launch cover; after an update this is the animation's second half
   useEffect(() => {
     if (!ready) return
-    void revealUpdatedApp().then((updated) => {
+    void revealApp().then((updated) => {
       if (updated) toast.success('Đã lên bản mới')
     })
   }, [ready])

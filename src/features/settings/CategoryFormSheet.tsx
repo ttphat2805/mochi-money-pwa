@@ -129,7 +129,7 @@ export function CategoryFormSheet({
 
             {/* ── Name input ── */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Tên danh mục
               </span>
               <input
@@ -167,7 +167,7 @@ export function CategoryFormSheet({
               {limitEnabled && (
                 <div className="border-border rounded-xl border bg-surface px-4 py-3 flex items-center gap-2">
                   <div className="flex-1">
-                    <p className="text-text-hint text-[10px] uppercase tracking-[1px] mb-1">
+                    <p className="text-text-hint text-[11px] uppercase tracking-[1px] mb-1">
                       Giới hạn mỗi tháng
                     </p>
                     <input

@@ -26,7 +26,7 @@ interface SchedulePickerProps {
 export function SchedulePicker({ preset, customDays, onPreset, onToggleDay }: SchedulePickerProps) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+      <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
         Lặp lại
       </span>
 

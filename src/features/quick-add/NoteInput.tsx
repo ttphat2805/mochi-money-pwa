@@ -70,7 +70,7 @@ export function NoteInput({ value, onChange, onFocusChange }: NoteInputProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="text-[10px] text-text-hint/60 shrink-0 font-mono"
+            className="text-[11px] text-text-hint/60 shrink-0 font-mono"
           >
             {100 - value.length}
           </motion.span>

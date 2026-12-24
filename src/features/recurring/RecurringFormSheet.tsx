@@ -96,7 +96,7 @@ export function RecurringFormSheet({ open, onClose, onSave, editTemplate }: Recu
           <div className="flex flex-col gap-4 px-4 pb-4">
             {/* Name input */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Tên khoản
               </span>
               <input
@@ -113,7 +113,7 @@ export function RecurringFormSheet({ open, onClose, onSave, editTemplate }: Recu
 
             {/* Category */}
             <div className="flex flex-col gap-1.5">
-              <span className="text-text-hint text-[10px] font-medium uppercase tracking-[1.2px]">
+              <span className="text-text-hint text-[11px] font-medium uppercase tracking-[1.2px]">
                 Danh mục
               </span>
               <CategoryGrid

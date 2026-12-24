@@ -32,7 +32,7 @@ export function BudgetProgressBar({ spent, limit, showLabel = false, height = 4 
   return (
     <div className="w-full">
       {showLabel && (
-        <div className="mb-1 flex justify-between text-[10px]" style={{ color }}>
+        <div className="mb-1 flex justify-between text-[11px]" style={{ color }}>
           <span className="font-num">
             {new Intl.NumberFormat('vi-VN').format(spent)}đ
           </span>

@@ -50,7 +50,7 @@ export function DayDetailPanel({
           <div className="flex items-center gap-2">
             {total > 0 && (
               <div className="text-right">
-                <p className="text-[10px] font-bold text-text-muted mb-0.5">Tổng</p>
+                <p className="text-[11px] font-bold text-text-muted mb-0.5">Tổng</p>
                 <p
                   className="font-num text-[17px] font-black leading-tight"
                   style={{ color: 'var(--color-accent-dark)' }}

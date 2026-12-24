@@ -90,7 +90,7 @@ export function PersonalizationSettings() {
             maxLength={20}
             className="w-full h-13 rounded-2xl border-[1.5px] border-border bg-card px-4 pr-12 text-[15px] font-semibold text-text outline-none transition-all focus:border-accent shadow-sm"
           />
-          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-bold text-text-hint/70 pointer-events-none">
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[11px] font-bold text-text-hint/70 pointer-events-none">
             {nameInput.length}/20
           </span>
         </div>

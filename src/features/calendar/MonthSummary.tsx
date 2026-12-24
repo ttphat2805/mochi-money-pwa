@@ -67,7 +67,7 @@ export function MonthSummary({ stats }: MonthSummaryProps) {
             </div>
 
             {/* Label */}
-            <p className="relative text-[10px] font-bold text-text-muted leading-none">
+            <p className="relative text-[11px] font-bold text-text-muted leading-none">
               {c.label}
             </p>
 
@@ -76,7 +76,7 @@ export function MonthSummary({ stats }: MonthSummaryProps) {
               <p className="font-num text-[17px] font-black tracking-tighter leading-none text-text">
                 {c.value}
                 {c.value !== '—' && (
-                  <span className="text-[10px] font-medium text-text-hint ml-0.5">đ</span>
+                  <span className="text-[11px] font-medium text-text-hint ml-0.5">đ</span>
                 )}
               </p>
               <p className="text-[9.5px] mt-1 font-semibold truncate" style={{ color: c.color }}>

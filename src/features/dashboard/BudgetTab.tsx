@@ -314,7 +314,7 @@ export function BudgetTab() {
               <span className="font-num text-[22px] font-black leading-none" style={{ color: ringInk }}>
                 {Math.round(budget.spentPct)}%
               </span>
-              <span className="mt-0.5 text-[10px] font-semibold text-text-hint">đã dùng</span>
+              <span className="mt-0.5 text-[11px] font-semibold text-text-hint">đã dùng</span>
             </div>
           </div>
 
