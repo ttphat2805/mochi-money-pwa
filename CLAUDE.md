@@ -27,7 +27,7 @@ Unit tests cover pure helpers only (e.g. `src/lib/debt.test.ts`). Before finishi
 
 React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS 4 (`@theme` tokens in `src/index.css`,
 no tailwind config file) · shadcn/ui on Radix (`src/components/ui`) · vaul drawers · Zustand ·
-Dexie + `dexie-react-hooks` · Recharts · framer-motion · date-fns · sonner · lucide-react ·
+Dexie + `dexie-react-hooks` · framer-motion · date-fns · sonner · lucide-react ·
 vite-plugin-pwa (`injectManifest`) · Vercel Speed Insights.
 
 Path alias: `@/` → `src/`.

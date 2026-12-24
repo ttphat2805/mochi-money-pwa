@@ -97,7 +97,7 @@ Khoản chỉ ghi chú vẫn xuất hiện trong lịch sử nhưng không đư�
 
 ## Dành cho nhà phát triển
 
-**Công nghệ:** React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui (Radix) · Zustand · Dexie.js (IndexedDB) · Recharts · Framer Motion · Vite PWA Plugin · Lucide Icons
+**Công nghệ:** React 19 · TypeScript · Vite · Tailwind CSS 4 · shadcn/ui (Radix) · Zustand · Dexie.js (IndexedDB) · Framer Motion · Vite PWA Plugin · Lucide Icons
 
 ### Chạy dự án
 
