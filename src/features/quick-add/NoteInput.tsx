@@ -35,6 +35,7 @@ export function NoteInput({ value, onChange, onFocusChange }: NoteInputProps) {
       <input
         ref={inputRef}
         type="text"
+        autoComplete="off"
         inputMode="text"
         enterKeyHint="done"
         value={value}

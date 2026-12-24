@@ -1,6 +1,7 @@
 import { Check, Delete, History, Sparkles } from 'lucide-react'
 import { triggerHaptic } from '@/lib/haptic'
 import { motion } from 'framer-motion'
+import { usePressKey } from './usePressKey'
 import { usePersonalization } from '@/hooks/usePersonalization'
 import { tint } from '@/lib/utils'
 import { formatSuggestionLabel, getAmountSuggestions } from './amountSuggestions'
@@ -85,6 +86,12 @@ export function Numpad({
     onDigit(0)
   }
 
+  const pressDelete = () => {
+    triggerHaptic('light')
+    onDelete()
+  }
+  const keyProps = usePressKey()
+
   return (
     <div className="flex flex-col gap-2 w-full">
       {/* Chip row: smart suggestions while typing, quick shortcuts otherwise.
@@ -137,7 +144,7 @@ export function Numpad({
             key={digit}
             type="button"
             whileTap={KEY_TAP}
-            onClick={() => pressDigit(digit)}
+            {...keyProps(() => pressDigit(digit))}
             className={KEY_CLASS}
           >
             {digit}
@@ -147,7 +154,7 @@ export function Numpad({
         <motion.button
           type="button"
           whileTap={KEY_TAP}
-          onClick={pressTripleZero}
+          {...keyProps(pressTripleZero)}
           className={`${KEY_CLASS} !text-[18px]`}
           aria-label="Thêm 000"
         >
@@ -157,7 +164,7 @@ export function Numpad({
         <motion.button
           type="button"
           whileTap={KEY_TAP}
-          onClick={() => pressDigit(0)}
+          {...keyProps(() => pressDigit(0))}
           className={KEY_CLASS}
         >
           0
@@ -166,7 +173,7 @@ export function Numpad({
         <motion.button
           type="button"
           whileTap={KEY_TAP}
-          onClick={() => { triggerHaptic('light'); onDelete(); }}
+          {...keyProps(pressDelete, { repeat: true })}
           className="flex h-[46px] items-center justify-center rounded-2xl transition-colors active:bg-fill"
           aria-label="Xóa"
         >

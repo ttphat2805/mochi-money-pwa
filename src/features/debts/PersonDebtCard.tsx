@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ChevronRight, Trash2 } from 'lucide-react'
-import { formatShort, formatVND, tint } from '@/lib/utils'
+import { formatShort, formatVND } from '@/lib/utils'
 import { DEBT_COLORS, formatDebtDate, getDebtSubject } from '@/lib/debt'
 import { triggerHaptic } from '@/lib/haptic'
 import type { DebtView, PersonGroup } from '@/hooks/useDebts'
@@ -8,16 +9,28 @@ import { DueBadge, KindIcon, PersonAvatar } from './DebtBits'
 import { SwipeRow } from './SwipeRow'
 import { rowVariants } from './motion'
 
+const CARD_CLASS = 'overflow-hidden rounded-[20px] border border-border bg-card shadow-card'
+
 interface PersonDebtCardProps {
   group: PersonGroup
   onOpen: (view: DebtView) => void
-  onOpenPerson: () => void
+  onOpenPerson: (personKey: string) => void
   onSettle: (view: DebtView) => void
   onDelete: (view: DebtView) => void
 }
 
-/** One card per person: header with their total, then each open debt as a swipeable row. */
-export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete }: PersonDebtCardProps) {
+/**
+ * One card per person: header with their total, then each open debt as a
+ * swipeable row. A person with a single debt collapses to one row, so the
+ * same amount is never shown twice (their page is one tap away in the detail).
+ */
+export const PersonDebtCard = memo(function PersonDebtCard({
+  group,
+  onOpen,
+  onOpenPerson,
+  onSettle,
+  onDelete,
+}: PersonDebtCardProps) {
   const direction = group.views[0]?.debt.direction ?? 'lend'
   const color = DEBT_COLORS[direction]
   const moneyCount = group.views.length - group.itemCount
@@ -29,31 +42,45 @@ export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete
     .filter(Boolean)
     .join(' · ')
 
+  if (group.views.length === 1) {
+    const view = group.views[0]
+    return (
+      <div className={CARD_CLASS}>
+        <DebtRow
+          view={view}
+          color={color}
+          divider={false}
+          personName={group.name}
+          onOpen={onOpen}
+          onSettle={onSettle}
+          onDelete={onDelete}
+        />
+      </div>
+    )
+  }
+
   return (
-    <div className="glass overflow-hidden rounded-[24px]">
+    <div className={CARD_CLASS}>
       {/* Person header → person page */}
       <button
         type="button"
         onClick={() => {
           triggerHaptic('light')
-          onOpenPerson()
+          onOpenPerson(group.key)
         }}
         className="flex w-full items-center gap-3 px-4 pt-3.5 pb-3 text-left transition-colors active:bg-surface2"
       >
         <PersonAvatar name={group.name} />
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-0.5 truncate text-[15px] font-bold text-text">
-            {group.name}
+          <p className="flex items-center gap-0.5 text-[15px] font-bold text-text">
+            <span className="truncate">{group.name}</span>
             <ChevronRight size={15} className="shrink-0 text-text-hint" />
           </p>
-          <p className="text-[11px] font-medium text-text-hint">{meta}</p>
+          <p className="text-[12px] font-medium text-text-hint">{meta}</p>
         </div>
         {group.totalRemaining > 0 && (
-          <p
-            className="font-num rounded-full px-3 py-1.5 text-[15px] font-black tracking-tight"
-            style={{ color, background: tint(color, 12) }}
-          >
-            {formatShort(group.totalRemaining)}
+          <p className="font-num shrink-0 text-[16px] font-black tracking-tight" style={{ color }}>
+            {formatVND(group.totalRemaining)}đ
           </p>
         )}
       </button>
@@ -67,9 +94,9 @@ export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete
                 view={v}
                 color={color}
                 divider={i > 0}
-                onOpen={() => onOpen(v)}
-                onSettle={() => onSettle(v)}
-                onDelete={() => onDelete(v)}
+                onOpen={onOpen}
+                onSettle={onSettle}
+                onDelete={onDelete}
               />
             </motion.div>
           ))}
@@ -77,12 +104,13 @@ export function PersonDebtCard({ group, onOpen, onOpenPerson, onSettle, onDelete
       </div>
     </div>
   )
-}
+})
 
-export function DebtRow({
+export const DebtRow = memo(function DebtRow({
   view,
   color,
   divider,
+  personName,
   onOpen,
   onSettle,
   onDelete,
@@ -90,12 +118,15 @@ export function DebtRow({
   view: DebtView
   color: string
   divider: boolean
-  onOpen: () => void
-  onSettle: () => void
-  onDelete: () => void
+  /** Set when the row stands for the whole person: leads with avatar + name */
+  personName?: string
+  onOpen: (view: DebtView) => void
+  onSettle: (view: DebtView) => void
+  onDelete: (view: DebtView) => void
 }) {
   const { debt, paid, remaining, due } = view
   const isMoney = debt.kind === 'money'
+  const subject = isMoney ? debt.title || 'Tiền mặt / chuyển khoản' : getDebtSubject(debt)
   const partial = isMoney && paid > 0 && debt.amount > 0
   const paidPct = partial ? Math.min(100, (paid / debt.amount) * 100) : 0
 
@@ -103,7 +134,7 @@ export function DebtRow({
     <SwipeRow
       onTap={() => {
         triggerHaptic('light')
-        onOpen()
+        onOpen(view)
       }}
       actions={[
         {
@@ -112,21 +143,28 @@ export function DebtRow({
           icon: <Check size={18} strokeWidth={3} />,
           color,
           fg: 'var(--color-bg)',
-          onAction: onSettle,
+          onAction: () => onSettle(view),
         },
-        { key: 'delete', label: 'Xoá', icon: <Trash2 size={18} />, color: 'var(--color-danger)', onAction: onDelete },
+        { key: 'delete', label: 'Xoá', icon: <Trash2 size={18} />, color: 'var(--color-danger)', onAction: () => onDelete(view) },
       ]}
     >
       <div className="relative flex w-full items-center gap-3 px-4 py-3 text-left transition-colors active:bg-surface2">
-        {divider && <span className="absolute right-4 left-16 top-0 border-t border-border" />}
-        <KindIcon kind={debt.kind} color={color} />
+        {divider && <span className="absolute top-0 right-4 left-17 border-t border-border" />}
+        {personName ? (
+          <PersonAvatar name={personName} />
+        ) : (
+          <span className="flex w-10 shrink-0 justify-center">
+            <KindIcon kind={debt.kind} color="var(--color-text-muted)" />
+          </span>
+        )}
 
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-text">
-            {isMoney ? debt.title || 'Tiền mặt / chuyển khoản' : getDebtSubject(debt)}
+          <p className={personName ? 'truncate text-[15px] font-bold text-text' : 'truncate text-[14px] font-semibold text-text'}>
+            {personName ?? subject}
           </p>
-          <div className="mt-1 flex items-center gap-1.5">
-            <span className="text-[11px] text-text-hint">từ {formatDebtDate(debt.date)}</span>
+          {personName && <p className="truncate text-[13px] text-text-muted">{subject}</p>}
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="text-[12px] text-text-hint">từ {formatDebtDate(debt.date)}</span>
             <DueBadge due={due} />
           </div>
           {partial && (
@@ -145,15 +183,19 @@ export function DebtRow({
         <div className="shrink-0 text-right">
           {isMoney ? (
             <>
-              <p className="font-num text-[13px] font-bold text-text">{formatVND(remaining)}đ</p>
-              {partial && <p className="font-num text-[10px] text-text-hint">/ {formatShort(debt.amount)}</p>}
+              <p
+                className={personName ? 'font-num text-[16px] font-black tracking-tight' : 'font-num text-[14px] font-bold text-text'}
+                style={personName ? { color } : undefined}
+              >
+                {formatVND(remaining)}đ
+              </p>
+              {partial && <p className="font-num text-[12px] text-text-hint">/ {formatShort(debt.amount)}</p>}
             </>
           ) : debt.amount > 0 ? (
-            <p className="font-num text-[11px] text-text-hint">~{formatShort(debt.amount)}</p>
+            <p className="font-num text-[12px] text-text-hint">~{formatShort(debt.amount)}</p>
           ) : null}
         </div>
-        <ChevronRight size={16} className="shrink-0 text-text-hint" />
       </div>
     </SwipeRow>
   )
-}
+})

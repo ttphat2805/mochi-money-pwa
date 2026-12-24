@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { CloseButton } from '@/components/CloseButton'
 import { CategoryIcon } from '@/components/CategoryIcon'
 import { NoteBadge } from '@/components/NoteBadge'
+import { keyboardSheetStyle, useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { db } from '@/lib/db'
 import { formatVND, getVietnameseDateLabel, sumSpent, tint } from '@/lib/utils'
 import type { BudgetCategory, Transaction } from '@/types'
@@ -30,6 +31,7 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
   const [debounced, setDebounced] = useState('')
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const keyboard = useKeyboardInset(open)
 
   useEffect(() => {
     if (!open) return
@@ -96,7 +98,8 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
           side="bottom"
           showCloseButton={false}
           className="bg-surface rounded-t-[32px] p-0 border-none"
-          style={{ height: '92dvh' }}
+          // Keyboard open: end above it, or the last results can't be reached
+          style={keyboardSheetStyle(keyboard, true) ?? { height: '92dvh' }}
         >
           <div className="flex flex-col h-full min-h-0">
             {/* ── Header + input ── */}
@@ -113,6 +116,7 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
                 <input
                   ref={inputRef}
                   type="search"
+                  autoComplete="off"
                   inputMode="search"
                   enterKeyHint="search"
                   value={query}
@@ -147,7 +151,11 @@ export function TransactionSearchSheet({ open, onClose }: TransactionSearchSheet
             </div>
 
             {/* ── Results ── */}
-            <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+            <div
+              // Scrolling the results puts the keyboard away, like native search
+              onTouchMove={() => inputRef.current?.blur()}
+              className="flex-1 min-h-0 overflow-y-auto scrollbar-hide px-4 pb-[calc(16px+env(safe-area-inset-bottom))]"
+            >
               {!hasQuery ? (
                 <div className="flex flex-col items-center text-center pt-16 px-6 gap-3">
                   <div className="size-14 rounded-[20px] glass flex items-center justify-center">

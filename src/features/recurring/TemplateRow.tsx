@@ -65,6 +65,7 @@ export function TemplateRow({ template, category, onEdit, onToggleActive, onDele
       {/* Foreground swipable layer */}
       <motion.div
         drag="x"
+        dragDirectionLock
         dragConstraints={{ left: -64, right: 0 }}
         dragElastic={0.05}
         style={{ x }}

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isTextField, revealFieldInContainer } from '@/lib/focus'
 
 /**
  * useIOSKeyboard
@@ -22,6 +23,9 @@ import { useEffect } from 'react'
  *
  * Max-width centering: fixed elements can't use `margin: auto`, so we centre
  * via `left: 50%; transform: translateX(-50%)` while capping at 480 px.
+ *
+ * Android: Chrome keeps the layout height and lays the keyboard over the page,
+ * so #root is pinned the same way, but only while the keyboard is up.
  */
 
 function isIOS(): boolean {
@@ -31,6 +35,10 @@ function isIOS(): boolean {
     // iPad on iOS 13+ reports itself as MacIntel
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   )
+}
+
+function isAndroid(): boolean {
+  return typeof navigator !== 'undefined' && /Android/.test(navigator.userAgent)
 }
 
 /** Launched from the home screen (not a Safari tab) */
@@ -49,7 +57,8 @@ export function useIOSKeyboard() {
     // ── Global: blur any focused input when Enter is pressed ──────────────
     // This gives a "Done" behaviour on iOS keyboard across ALL inputs in the app.
     const handleEnterKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      // isComposing: Enter is confirming a Vietnamese (Telex/VNI) syllable
+      if (e.key === 'Enter' && !e.isComposing) {
         const target = e.target as HTMLElement
         if (
           target &&
@@ -63,8 +72,9 @@ export function useIOSKeyboard() {
     }
     document.addEventListener('keydown', handleEnterKey)
 
-    // ── iOS-specific: pin root to visualViewport ───────────────────────────
-    if (!isIOS()) {
+    // ── Phones: pin root to visualViewport ─────────────────────────────────
+    const ios = isIOS()
+    if (!ios && !isAndroid()) {
       return () => {
         document.removeEventListener('keydown', handleEnterKey)
       }
@@ -86,22 +96,26 @@ export function useIOSKeyboard() {
 
     // Centre via transform (position:fixed removes element from normal flow,
     // so margin:auto does not work for horizontal centering)
-    root.style.left = '50%'
-    root.style.transform = 'translateX(-50%)'
-    root.style.margin = '0'
+    const centre = () => {
+      root.style.left = '50%'
+      root.style.transform = 'translateX(-50%)'
+      root.style.margin = '0'
+    }
+    const resetStyles = () => {
+      for (const prop of ['position', 'top', 'bottom', 'left', 'width', 'height', 'maxWidth', 'transform', 'margin'] as const) {
+        root.style[prop] = ''
+      }
+    }
+    if (ios) centre()
+
+    let wasOpen = false
+    let cancelReveal: (() => void) | null = null
 
     let rafId: number | null = null
 
     const syncViewport = () => {
       if (rafId !== null) cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        // Respect max-width: 480px; use full visual width on narrower screens
-        const maxW = Math.min(vv.width, 480)
-
-        root.style.position = 'fixed'
-        root.style.width = `${maxW}px`
-        root.style.maxWidth = '100%'
-
         // Keyboard closed → fill the whole screen (top:0 + bottom:0). Sizing
         // to vv.height here left a blank strip under the tab bar in iOS 26
         // home-screen apps, whose visual viewport excludes the status bar.
@@ -112,8 +126,28 @@ export function useIOSKeyboard() {
         // to <body> and size themselves (useKeyboardInset); shrinking the page
         // behind them re-laid out the tab bar and every framer `layoutId` pill,
         // which then sprang up and down on each focus.
-        const fieldInRoot = root.contains(document.activeElement)
-        if (keyboardOpen && fieldInRoot) {
+        const field = document.activeElement
+        const pinned = keyboardOpen && root.contains(field)
+        document.documentElement.toggleAttribute('data-keyboard', pinned)
+        // The page just got shorter: bring the field being typed in into view
+        if (pinned && !wasOpen && isTextField(field)) {
+          const scroller = field.closest<HTMLElement>('.overflow-y-auto')
+          cancelReveal?.()
+          cancelReveal = scroller ? revealFieldInContainer(field, scroller, 60) : null
+        }
+        wasOpen = pinned
+
+        if (!ios && !pinned) {
+          resetStyles()
+          return
+        }
+        if (!ios) centre()
+        // Respect max-width: 480px; use full visual width on narrower screens
+        root.style.position = 'fixed'
+        root.style.width = `${Math.min(vv.width, 480)}px`
+        root.style.maxWidth = '100%'
+
+        if (pinned) {
           root.style.top = `${vv.offsetTop}px`
           root.style.bottom = ''
           root.style.height = `${vv.height}px`
@@ -149,16 +183,9 @@ export function useIOSKeyboard() {
       vv.removeEventListener('scroll', syncViewport)
       document.body.removeEventListener('scroll', blockBodyScroll)
 
-      // Reset inline styles on unmount
-      root.style.position = ''
-      root.style.top = ''
-      root.style.bottom = ''
-      root.style.left = ''
-      root.style.width = ''
-      root.style.height = ''
-      root.style.maxWidth = ''
-      root.style.transform = ''
-      root.style.margin = ''
+      cancelReveal?.()
+      document.documentElement.removeAttribute('data-keyboard')
+      resetStyles()
     }
   }, [])
 }

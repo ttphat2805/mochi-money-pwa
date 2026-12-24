@@ -68,6 +68,7 @@ export function FixedExpenseRow({ expense, onEdit, onToggleActive, onDelete }: F
       {/* Foreground swipable layer */}
       <motion.div
         drag="x"
+        dragDirectionLock
         dragConstraints={{ left: -64, right: 0 }}
         dragElastic={0.05}
         style={{ x }}

@@ -53,7 +53,7 @@ export function DueBadge({ due, className }: { due: DueState; className?: string
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-[2px] text-[10px] font-bold leading-none whitespace-nowrap',
+        'inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[11px] font-bold leading-none whitespace-nowrap',
         DUE_STYLES[due.kind],
         className,
       )}

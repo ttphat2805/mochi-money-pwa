@@ -21,7 +21,7 @@ interface SettingsPageProps {
 
 export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFinancial, onGoCategories, onGoDebts }: SettingsPageProps) {
   return (
-    <div className="flex h-[100dvh] flex-col relative bg-bg">
+    <div className="flex h-full min-h-0 flex-col relative">
       {/* Header with Robust Safe Area support */}
       <header className="sticky top-0 z-20 bg-bg/80 backdrop-blur-md border-b border-border/40">
         <div className="safe-top" />
@@ -35,7 +35,7 @@ export function SettingsPage({ onBack, onGoRecurring, onGoFixedExpenses, onGoFin
       </header>
 
       {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto pb-10 scrollbar-hide">
+      <div data-main-scroll className="flex-1 overflow-y-auto pb-10 scrollbar-hide">
         <SectionLabel>Cá nhân hoá</SectionLabel>
         <PersonalizationSettings />
 

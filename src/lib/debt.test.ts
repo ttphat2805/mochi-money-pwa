@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
+  buildLendHistory,
   buildPersonReminderText,
   buildReminderText,
   cleanPersonName,
   daysBetween,
-  debtMatchesQuery,
-  foldVietnamese,
   getDueLabel,
   getDueState,
   getPersonInitial,
   getRemaining,
+  getSettledDate,
   normalizePersonName,
   planOffset,
   settledAtAfterEdit,
   sumPayments,
 } from '@/lib/debt'
-import type { Debt } from '@/types'
+import type { Debt, DebtPayment } from '@/types'
 
 const base: Debt = {
   direction: 'lend',
@@ -126,18 +126,6 @@ describe('planOffset (bù trừ)', () => {
   })
 })
 
-describe('search', () => {
-  it('folds diacritics and covers name, title, note', () => {
-    expect(foldVietnamese('Đà Lạt')).toBe('da lat')
-    const d = { ...base, title: 'Tiền ăn Đà Lạt', note: 'chuyển khoản' }
-    expect(debtMatchesQuery(d, 'tuan')).toBe(true)
-    expect(debtMatchesQuery(d, 'da lat')).toBe(true)
-    expect(debtMatchesQuery(d, 'CHUYEN')).toBe(true)
-    expect(debtMatchesQuery(d, '   ')).toBe(true)
-    expect(debtMatchesQuery(d, 'lan')).toBe(false)
-  })
-})
-
 describe('reminder texts', () => {
   it('mention the right amount and item', () => {
     expect(buildReminderText(base, 300_000)).toMatch(/300\.000đ/)
@@ -153,5 +141,64 @@ describe('reminder texts', () => {
       { debt: { ...base, direction: 'borrow' }, remaining: 999 }, // I owe this — ignored
     ])
     expect(text).toMatch(/500\.000đ \+ Sách/)
+  })
+})
+
+describe('getSettledDate', () => {
+  it('uses the Vietnam day, not the UTC one', () => {
+    // 06:30 on 2 Dec in Vietnam
+    expect(getSettledDate({ ...base, settledAt: '2026-12-01T23:30:00.000Z' })).toBe('2026-12-02')
+  })
+})
+
+describe('buildLendHistory', () => {
+  const pay = (amount: number, date: string): DebtPayment => ({ debtId: 1, amount, date, createdAt: '' })
+  const rec = (debt: Partial<Debt>, payments: DebtPayment[] = [], remaining = 0) => ({
+    debt: { ...base, ...debt },
+    payments,
+    remaining,
+  })
+
+  it('is empty without lending, and ignores what I borrowed', () => {
+    const empty = { borrowers: [], totalLent: 0, peak: null, largest: null }
+    expect(buildLendHistory([])).toEqual(empty)
+    expect(buildLendHistory([rec({ direction: 'borrow' })])).toEqual(empty)
+  })
+
+  it('totals per person across repaid and open debts, biggest first', () => {
+    const h = buildLendHistory([
+      rec({ personName: 'Lan', amount: 700_000 }, [], 700_000),
+      rec({ personName: 'Tuấn', amount: 500_000, settledAt: '2026-12-05T05:00:00Z' }, [pay(500_000, '2026-12-05')]),
+      rec({ personName: 'tuấn ', amount: 300_000, date: '2026-12-10' }, [], 300_000),
+      rec({ personName: 'Tuấn', kind: 'item', title: 'Sạc', amount: 900_000 }),
+    ])
+    expect(h.borrowers.map((b) => b.name)).toEqual(['Tuấn', 'Lan'])
+    expect(h.borrowers[0]).toMatchObject({
+      totalLent: 800_000,
+      remaining: 300_000,
+      count: 3,
+      itemCount: 1,
+      openItemCount: 1,
+      lastDate: '2026-12-10',
+    })
+    expect(h.totalLent).toBe(1_500_000)
+    expect(h.largest?.amount).toBe(700_000)
+  })
+
+  it('finds the most money out at the same time', () => {
+    const h = buildLendHistory([
+      rec({ amount: 500_000, date: '2026-12-01' }, [pay(500_000, '2026-12-03')]),
+      rec({ amount: 400_000, date: '2026-12-02' }, [], 400_000),
+      rec({ amount: 300_000, date: '2026-12-04' }, [], 300_000),
+    ])
+    expect(h.peak).toEqual({ amount: 900_000, date: '2026-12-02' })
+  })
+
+  it('counts money lent and repaid on the same day, and caps overpayment', () => {
+    const h = buildLendHistory([
+      rec({ amount: 100_000, date: '2026-12-01' }, [pay(250_000, '2026-12-01')]),
+      rec({ amount: 200_000, date: '2026-12-02' }, [], 200_000),
+    ])
+    expect(h.peak).toEqual({ amount: 200_000, date: '2026-12-02' })
   })
 })

@@ -25,6 +25,7 @@ import {
   buildReminderText,
   formatDebtDate,
   getDebtSubject,
+  getSettledDate,
 } from '@/lib/debt'
 import { addPayment, deletePayment, reopenDebt, settleDebt, type DebtView } from '@/hooks/useDebts'
 import { DueBadge, KindIcon, PersonAvatar } from './DebtBits'
@@ -218,7 +219,7 @@ function DetailBody({
           )}
           {isSettled && debt.settledAt && (
             <InfoRow icon={<CircleCheckBig size={15} />} label="Xong ngày">
-              {formatDebtDate(debt.settledAt.slice(0, 10))}
+              {formatDebtDate(getSettledDate(debt))}
             </InfoRow>
           )}
           {debt.note && (
@@ -282,7 +283,7 @@ function DetailBody({
                   <ActionButton
                     onClick={() => {
                       triggerHaptic('success')
-                      void settleDebt(debt, remaining)
+                      void settleDebt(debt)
                     }}
                     variant="solid"
                     color={color}
@@ -297,7 +298,7 @@ function DetailBody({
             <ActionButton
               onClick={() => {
                 triggerHaptic('success')
-                void settleDebt(debt, 0)
+                void settleDebt(debt)
               }}
               variant="solid"
               color={color}
@@ -464,6 +465,8 @@ function PaymentForm({
       <div className="relative mt-2">
         <input
           type="text"
+          enterKeyHint="done"
+          autoComplete="off"
           inputMode="numeric"
           autoFocus
           value={value}

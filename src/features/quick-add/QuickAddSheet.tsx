@@ -1,4 +1,4 @@
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { keyboardSheetStyle, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useQuickAdd } from "@/hooks/useQuickAdd";
 import { triggerHaptic } from "@/lib/haptic";
@@ -164,6 +164,8 @@ export function QuickAddSheet({ quickAdd }: QuickAddSheetProps) {
             keyboardSheetStyle(keyboard, true) ?? { height: '92dvh', maxHeight: '96dvh' }
           }
         >
+          <SheetTitle className="sr-only">Ghi chi tiêu</SheetTitle>
+          <SheetDescription className="sr-only">Nhập số tiền, danh mục và ghi chú</SheetDescription>
           <div className="flex flex-col h-full">
             {/* ── HEADER: close + amount + date ── */}
             <div className="px-5 pt-3 pb-2 shrink-0 bg-surface">

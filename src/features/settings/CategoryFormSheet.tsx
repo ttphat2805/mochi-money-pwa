@@ -134,6 +134,8 @@ export function CategoryFormSheet({
               </span>
               <input
                 type="text"
+                enterKeyHint="done"
+                autoComplete="off"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="VD: Ăn uống, Di chuyển..."
@@ -170,6 +172,8 @@ export function CategoryFormSheet({
                     </p>
                     <input
                       type="text"
+                      enterKeyHint="done"
+                      autoComplete="off"
                       inputMode="numeric"
                       value={limitRaw ? new Intl.NumberFormat('vi-VN').format(parseInt(limitRaw || '0', 10)) : ''}
                       onChange={handleLimitInput}

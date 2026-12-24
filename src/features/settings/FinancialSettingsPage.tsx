@@ -68,6 +68,8 @@ function VNDInput({
         <input
           inputMode="numeric"
           type="text"
+          enterKeyHint="done"
+          autoComplete="off"
           value={raw}
           onChange={handleChange}
           placeholder={placeholder}
@@ -392,6 +394,8 @@ function ExtraIncomeDialog({
             </label>
             <input
               type="text"
+              enterKeyHint="done"
+              autoComplete="off"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="VD: Freelance tháng 3..."
@@ -432,6 +436,8 @@ function ExtraIncomeDialog({
             <div style={{ position: "relative" }}>
               <input
                 type="text"
+                enterKeyHint="done"
+                autoComplete="off"
                 inputMode="numeric"
                 value={display}
                 onChange={handleAmountChange}
@@ -579,7 +585,7 @@ export function FinancialSettingsPage({ onBack }: FinancialSettingsPageProps) {
 
   return (
     <>
-      <div className="flex h-[100dvh] flex-col relative">
+      <div className="flex h-full min-h-0 flex-col relative">
         {/* Header */}
         <header className="flex items-center gap-3 px-4 py-3 safe-top">
           <BackButton onBack={onBack} />

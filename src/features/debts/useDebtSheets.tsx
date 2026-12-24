@@ -39,7 +39,7 @@ export function useDebtSheets({ views, personNames, onOpenPerson }: Options) {
   }, [])
 
   const openDetail = useCallback((v: DebtView) => setDetailId(v.debt.id ?? null), [])
-  const settle = useCallback((v: DebtView) => void settleDebt(v.debt, v.remaining), [])
+  const settle = useCallback((v: DebtView) => void settleDebt(v.debt), [])
   /** Swipe delete: no dialog — the toast offers undo. */
   const quickDelete = useCallback((v: DebtView) => void removeDebt(v.debt), [])
 

@@ -4,13 +4,14 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, MessageCircleHeart,
 import { toast } from 'sonner'
 import { BackButton } from '@/components/BackButton'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { formatShort, formatVND, tint } from '@/lib/utils'
+import { formatShort, formatVND } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
 import {
   DEBT_COLORS,
   buildPersonReminderText,
   formatDebtDate,
   getDebtSubject,
+  getSettledDate,
   normalizePersonName,
   planOffset,
 } from '@/lib/debt'
@@ -62,6 +63,18 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
 
   const net = data.theyOwe - data.iOwe
   const hasLendOpen = data.lendOpen.length > 0
+  const openItems = data.open.filter((v) => v.debt.kind === 'item').length
+  // Nothing but items left: "0đ, hoà" would hide that something is still out
+  const onlyItems = openItems > 0 && data.theyOwe === 0 && data.iOwe === 0
+  const balanceLabel = onlyItems
+    ? 'Không nợ tiền, còn chưa trả'
+    : net > 0
+      ? `${data.name} đang nợ mình`
+      : net < 0
+        ? `Mình đang nợ ${data.name}`
+        : data.open.length > 0
+          ? 'Hai bên đang hoà'
+          : 'Đã xong hết, không ai nợ ai'
 
   const handleRemind = async () => {
     triggerHaptic('light')
@@ -79,15 +92,14 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative flex h-full min-h-0 flex-col bg-bg">
-        <header className="sticky top-0 z-20 border-b border-border/40 bg-bg/80 backdrop-blur-md">
+      <div className="relative flex h-full min-h-0 flex-col">
+        {/* Same header as the list page */}
+        <header className="shrink-0">
           <div className="safe-top" />
-          <div className="flex h-12 items-center gap-2 px-4">
-            <div className="flex w-10 items-center">
-              <BackButton onBack={onBack} />
-            </div>
-            <h1 className="flex-1 truncate text-center text-[16px] font-bold text-text">{data.name || 'Sổ nợ'}</h1>
-            <div className="w-10" />
+          <div className="flex items-center gap-3 px-4 pb-2">
+            <BackButton onBack={onBack} />
+            <h1 className="flex-1 truncate text-center text-[17px] font-bold text-text">{data.name || 'Sổ nợ'}</h1>
+            <div className="w-11 shrink-0" />
           </div>
         </header>
 
@@ -98,59 +110,75 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
               <p className="mt-3 text-[14px] text-text-muted">Không còn khoản nào với người này</p>
             </div>
           ) : (
-            <motion.div variants={listVariants} initial="hidden" animate="show" className="flex flex-col gap-4 px-4 pt-5">
-              {/* Identity + net */}
-              <motion.div variants={itemVariants} className="flex flex-col items-center text-center">
-                <PersonAvatar name={data.name || '?'} size={64} />
-                <p className="mt-3 text-[12px] font-bold uppercase tracking-[1.2px] text-text-hint">
-                  {net === 0 ? 'Hai bên đang hoà' : net > 0 ? `${data.name} đang nợ mình` : `Mình đang nợ ${data.name}`}
-                </p>
-                <p
-                  className="font-num mt-1 text-[38px] font-black leading-none tracking-tight"
-                  style={{ color: net === 0 ? 'var(--color-text-muted)' : net > 0 ? DEBT_COLORS.lend : DEBT_COLORS.borrow }}
-                >
-                  <AnimatedVND value={Math.abs(net)} />
-                  <span className="ml-0.5 text-[18px] font-semibold opacity-70">đ</span>
-                </p>
-                {data.theyOwe > 0 && data.iOwe > 0 && (
-                  <p className="mt-2 text-[12px] text-text-muted">
-                    <span style={{ color: DEBT_COLORS.lend }}>Nợ mình {formatShort(data.theyOwe)}</span>
-                    {' · '}
-                    <span style={{ color: DEBT_COLORS.borrow }}>mình nợ {formatShort(data.iOwe)}</span>
-                  </p>
-                )}
-              </motion.div>
+            <motion.div variants={listVariants} initial="hidden" animate="show" className="flex flex-col gap-5 px-4 pt-2">
+              {/* ── Balance + what to do about it ── */}
+              <motion.div variants={itemVariants} className="rounded-[24px] border border-border bg-card p-4 shadow-card">
+                <div className="flex items-center gap-3">
+                  <PersonAvatar name={data.name || '?'} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] leading-snug font-semibold text-text-muted">{balanceLabel}</p>
+                    {onlyItems ? (
+                      <p className="mt-0.5 text-[22px] leading-tight font-black text-text">{openItems} món đồ</p>
+                    ) : (
+                      <p
+                        className="font-num mt-1 text-[clamp(22px,7.7vw,30px)] leading-none font-black tracking-tight"
+                        style={{ color: net === 0 ? 'var(--color-text-muted)' : net > 0 ? DEBT_COLORS.lend : DEBT_COLORS.borrow }}
+                      >
+                        <AnimatedVND value={Math.abs(net)} />
+                        <span className="ml-0.5 text-[16px] font-semibold">đ</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
 
-              {/* Quick actions */}
-              <motion.div variants={itemVariants} className="grid grid-cols-2 gap-2">
-                <QuickAction
-                  color={DEBT_COLORS.lend}
-                  icon={<ArrowUpRight size={16} strokeWidth={2.75} />}
-                  label="Cho mượn"
-                  onClick={() => sheets.openAdd('lend', data.name)}
-                />
-                <QuickAction
-                  color={DEBT_COLORS.borrow}
-                  icon={<ArrowDownLeft size={16} strokeWidth={2.75} />}
-                  label="Đi mượn"
-                  onClick={() => sheets.openAdd('borrow', data.name)}
-                />
+                {/* Both sides owe money → show the maths and offer to cancel out */}
                 {data.offsetAmount > 0 && (
-                  <QuickAction
-                    color="var(--color-info)"
-                    icon={<ArrowLeftRight size={16} strokeWidth={2.5} />}
-                    label={`Bù trừ ${formatShort(data.offsetAmount)}`}
-                    onClick={() => setOffsetOpen(true)}
-                  />
+                  <div className="mt-4 flex items-center gap-3 rounded-2xl bg-fill py-2 pr-2 pl-3">
+                    <div className="min-w-0 flex-1 text-[12px] leading-relaxed text-text-muted">
+                      <p>
+                        Nợ mình <span className="font-num font-bold text-text">{formatVND(data.theyOwe)}đ</span>
+                      </p>
+                      <p>
+                        Mình nợ <span className="font-num font-bold text-text">{formatVND(data.iOwe)}đ</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light')
+                        setOffsetOpen(true)
+                      }}
+                      className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-accent-bg px-3 text-[13px] font-bold text-accent-dark active:opacity-70"
+                    >
+                      <ArrowLeftRight size={15} strokeWidth={2.5} aria-hidden />
+                      Bù trừ {formatShort(data.offsetAmount)}
+                    </button>
+                  </div>
                 )}
+
                 {hasLendOpen && (
-                  <QuickAction
-                    color="var(--color-borrow)"
-                    icon={<MessageCircleHeart size={16} />}
-                    label="Nhắc khéo"
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={handleRemind}
-                  />
+                    className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-accent text-[14px] font-bold text-on-accent shadow-accent"
+                  >
+                    <MessageCircleHeart size={17} aria-hidden />
+                    Nhắc khéo
+                  </motion.button>
                 )}
+                <div className={`grid grid-cols-2 gap-2 ${hasLendOpen ? 'mt-2' : 'mt-4'}`}>
+                  <QuickAction
+                    icon={<ArrowUpRight size={16} strokeWidth={2.75} color={DEBT_COLORS.lend} aria-hidden />}
+                    label="Cho mượn"
+                    onClick={() => sheets.openAdd('lend', data.name)}
+                  />
+                  <QuickAction
+                    icon={<ArrowDownLeft size={16} strokeWidth={2.75} color={DEBT_COLORS.borrow} aria-hidden />}
+                    label="Đi mượn"
+                    onClick={() => sheets.openAdd('borrow', data.name)}
+                  />
+                </div>
               </motion.div>
 
               <Section title={`${data.name} nợ mình`} views={data.lendOpen} sheets={sheets} />
@@ -159,10 +187,10 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
               {/* History */}
               {data.settled.length > 0 && (
                 <motion.div variants={itemVariants}>
-                  <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[1.2px] text-text-hint">
+                  <p className="mb-2 px-1 text-[13px] font-bold text-text-muted">
                     Đã xong · {data.settled.length}
                   </p>
-                  <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+                  <div className="overflow-hidden rounded-[20px] border border-border bg-card shadow-card">
                     <AnimatePresence initial={false}>
                       {data.settled.map((v, i) => (
                         <motion.button
@@ -175,18 +203,20 @@ export function DebtPersonPage({ personKey, onBack }: DebtPersonPageProps) {
                           onClick={() => sheets.openDetail(v)}
                           className={`flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface2 ${i > 0 ? 'border-t border-border' : ''}`}
                         >
-                          <KindIcon kind={v.debt.kind} color="var(--color-text-muted)" />
+                          <span className="flex w-10 shrink-0 justify-center">
+                            <KindIcon kind={v.debt.kind} color="var(--color-text-muted)" />
+                          </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] font-semibold text-text-muted">
+                            <p className="truncate text-[14px] font-semibold text-text-muted">
                               {v.debt.kind === 'item' ? getDebtSubject(v.debt) : v.debt.title || 'Tiền'}
                             </p>
-                            <p className="text-[11px] text-text-hint">
+                            <p className="text-[12px] text-text-hint">
                               {v.debt.direction === 'lend' ? 'Đã trả mình' : 'Mình đã trả'} ·{' '}
-                              {formatDebtDate((v.debt.settledAt ?? '').slice(0, 10) || v.debt.date)}
+                              {formatDebtDate(getSettledDate(v.debt))}
                             </p>
                           </div>
                           {v.debt.kind === 'money' && (
-                            <span className="font-num text-[12px] font-bold text-text-hint">{formatVND(v.debt.amount)}đ</span>
+                            <span className="font-num text-[13px] font-bold text-text-hint">{formatVND(v.debt.amount)}đ</span>
                           )}
                           <Check size={15} className="text-text-hint" />
                         </motion.button>
@@ -238,10 +268,10 @@ function Section({
   const color = DEBT_COLORS[views[0].debt.direction]
   return (
     <motion.div variants={itemVariants}>
-      <p className="mb-2 flex items-center gap-1.5 px-1 text-[10px] font-bold uppercase tracking-[1.2px]" style={{ color }}>
+      <p className="mb-2 px-1 text-[13px] font-bold" style={{ color }}>
         {title} · {views.length}
       </p>
-      <div className="overflow-hidden rounded-[20px] border border-border bg-card">
+      <div className="overflow-hidden rounded-[20px] border border-border bg-card shadow-card">
         <AnimatePresence initial={false}>
           {views.map((v, i) => (
             <motion.div key={v.debt.id} variants={rowVariants} initial="hidden" animate="show" exit="exit">
@@ -249,9 +279,9 @@ function Section({
                 view={v}
                 color={color}
                 divider={i > 0}
-                onOpen={() => sheets.openDetail(v)}
-                onSettle={() => sheets.settle(v)}
-                onDelete={() => sheets.quickDelete(v)}
+                onOpen={sheets.openDetail}
+                onSettle={sheets.settle}
+                onDelete={sheets.quickDelete}
               />
             </motion.div>
           ))}
@@ -261,27 +291,16 @@ function Section({
   )
 }
 
-function QuickAction({
-  color,
-  icon,
-  label,
-  onClick,
-}: {
-  color: string
-  icon: ReactNode
-  label: string
-  onClick: () => void
-}) {
+function QuickAction({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
   return (
     <motion.button
       type="button"
-      whileTap={{ scale: 0.95 }}
+      whileTap={{ scale: 0.97 }}
       onClick={() => {
         triggerHaptic('light')
         onClick()
       }}
-      className="flex h-11 items-center justify-center gap-1.5 rounded-2xl text-[13px] font-bold"
-      style={{ color, background: tint(color, 12), boxShadow: `inset 0 0 0 1.5px ${tint(color, 30)}` }}
+      className="flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-border bg-fill text-[13px] font-bold text-text"
     >
       {icon}
       {label}

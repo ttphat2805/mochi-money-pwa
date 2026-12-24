@@ -12,6 +12,13 @@ declare let self: ServiceWorkerGlobalScope & typeof globalThis
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
+// ── App update ─────────────────────────────────────────────────
+// Sent when the user taps "Cập nhật" (see hooks/useAppUpdate.ts)
+
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
+
 // ── Notification click → open / focus app ──────────────────────
 
 self.addEventListener('notificationclick', (event) => {

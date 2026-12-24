@@ -70,7 +70,7 @@ export function BottomNav({ active, onTab }: BottomNavProps) {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="fixed bottom-0 left-0 right-0 z-50 mx-auto max-w-[480px] pointer-events-none"
+      className="app-nav fixed bottom-0 left-0 right-0 z-50 mx-auto max-w-[480px] pointer-events-none"
     >
       {/* Bar attached to the bottom edge, rounded top (soft-UI reference) */}
       <div

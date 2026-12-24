@@ -1,4 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef, type FocusEvent } from "react";
+import { keyboardSheetStyle, useKeyboardInset } from "@/hooks/useKeyboardInset";
+import { isTextField, revealFieldInContainer } from "@/lib/focus";
 import {
   Sheet,
   SheetContent,
@@ -102,6 +104,18 @@ export function FixedExpenseFormSheet({
 }: FixedExpenseFormSheetProps) {
   const { categories } = useCategoryStore();
   const [isSaving, setIsSaving] = useState(false);
+  const keyboard = useKeyboardInset(open);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const revealCleanup = useRef<(() => void) | null>(null);
+  useEffect(() => () => revealCleanup.current?.(), []);
+
+  // Keep the field being typed in visible above the keyboard
+  const handleFieldFocus = (e: FocusEvent) => {
+    if (!isTextField(e.target) || !scrollRef.current) return;
+    revealCleanup.current?.();
+    revealCleanup.current = revealFieldInContainer(e.target, scrollRef.current);
+  };
+
   const isEdit = !!editExpense;
   const form = useFixedExpenseForm(editExpense);
 
@@ -142,20 +156,15 @@ export function FixedExpenseFormSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
+    // repositionInputs off: vaul's keyboard handling leaves the drawer
+    // shrunk on iOS (see useKeyboardInset)
+    <Sheet open={open} onOpenChange={handleOpenChange} repositionInputs={false}>
       <SheetContent
         side="bottom"
         showCloseButton={true}
         className="bg-bg rounded-t-2xl p-0 flex flex-col overflow-hidden"
-        style={{
-          maxHeight: '95dvh',
-        }}
+        style={keyboardSheetStyle(keyboard) ?? { maxHeight: '95dvh' }}
       >
-        {/* Drag handle */}
-        <div className="flex shrink-0 justify-center pt-2.5 pb-1">
-          <div className="bg-border2 h-1 w-10 rounded-full" />
-        </div>
-
         <SheetTitle className="sr-only">
           {isEdit ? "Sửa chi phí cố định" : "Thêm chi phí cố định"}
         </SheetTitle>
@@ -164,7 +173,7 @@ export function FixedExpenseFormSheet({
         </SheetDescription>
 
         {/* Scrollable Fields */}
-        <div className="flex-1 overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div ref={scrollRef} onFocus={handleFieldFocus} className="min-h-0 flex-1 overflow-y-auto">
           {/* Amount display */}
           <div className="px-4 pt-1">
             <AmountDisplay
@@ -182,6 +191,8 @@ export function FixedExpenseFormSheet({
               </span>
               <input
                 type="text"
+                enterKeyHint="done"
+                autoComplete="off"
                 value={form.name}
                 onChange={(e) => form.setName(e.target.value)}
                 placeholder="VD: Tiền nhà, Điện nước..."
@@ -220,6 +231,8 @@ export function FixedExpenseFormSheet({
               </span>
               <input
                 type="text"
+                enterKeyHint="done"
+                autoComplete="off"
                 value={form.note}
                 onChange={(e) => form.setNote(e.target.value)}
                 placeholder="Ghi chú thêm..."
@@ -245,16 +258,19 @@ export function FixedExpenseFormSheet({
           </div>
         </div>
 
-        {/* Fixed Numpad at the bottom */}
-        <div className="shrink-0 bg-bg pb-safe">
-          <Numpad
-            onDigit={form.appendDigit}
-            onDelete={form.deleteDigit}
-            onConfirm={handleSave}
-            canConfirm={form.canSave}
-            isSaving={isSaving}
-          />
-        </div>
+        {/* Hidden while the keyboard is up, so the field stays visible; it comes
+            back when the keyboard closes */}
+        {!keyboard.open && (
+          <div className="shrink-0 bg-bg pb-safe">
+            <Numpad
+              onDigit={form.appendDigit}
+              onDelete={form.deleteDigit}
+              onConfirm={handleSave}
+              canConfirm={form.canSave}
+              isSaving={isSaving}
+            />
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   );

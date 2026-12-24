@@ -1,7 +1,6 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
-import { toast } from "sonner";
 import { MotionConfig } from "framer-motion";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { BottomNav, type TabKey } from "@/components/BottomNav";
@@ -26,6 +25,7 @@ const loadFixedExpenses = () => import("@/features/fixed-expenses/FixedExpenseLi
 const loadFinancial = () => import("@/features/settings/FinancialSettingsPage");
 const loadCategoryList = () => import("@/features/settings/CategoryListPage");
 const loadDebtList = () => import("@/features/debts/DebtListPage");
+const loadDebtHistory = () => import("@/features/debts/DebtHistoryPage");
 const loadDebtPerson = () => import("@/features/debts/DebtPersonPage");
 const loadOnboarding = () => import("@/features/onboarding/OnboardingFlow");
 
@@ -42,6 +42,7 @@ const FinancialSettingsPage = lazy(() =>
 );
 const CategoryListPage = lazy(() => loadCategoryList().then((m) => ({ default: m.CategoryListPage })));
 const DebtListPage = lazy(() => loadDebtList().then((m) => ({ default: m.DebtListPage })));
+const DebtHistoryPage = lazy(() => loadDebtHistory().then((m) => ({ default: m.DebtHistoryPage })));
 const DebtPersonPage = lazy(() => loadDebtPerson().then((m) => ({ default: m.DebtPersonPage })));
 // First-run only — kept out of the entry chunk
 const OnboardingFlow = lazy(() => loadOnboarding().then((m) => ({ default: m.OnboardingFlow })));
@@ -62,6 +63,7 @@ function preloadScreens() {
     loadFinancial,
     loadCategoryList,
     loadDebtPerson,
+    loadDebtHistory,
     loadDashboard, // largest (charts) — last
   ];
   for (const load of loaders) load().catch(() => {});
@@ -73,12 +75,14 @@ const screenFallback = (
   </div>
 );
 
+import { CuteDecor } from "@/components/CuteDecor";
 import { InstallBanner } from "@/components/InstallBanner";
 import { InstallGuideSheet } from "@/components/InstallGuideSheet";
 import { consumeOnboardingPop, shouldShowOnboarding } from "@/lib/onboarding";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { checkAndCreateFixedTransactions } from "@/hooks/useFixedExpenses";
-import { useRegisterSW } from "virtual:pwa-register/react";
+import { useAppUpdate } from "@/hooks/useAppUpdate";
+import { forgetScroll, useScrollMemory } from "@/hooks/useScrollMemory";
 import { usePersonalization } from "@/hooks/usePersonalization";
 import { useIOSKeyboard } from "@/hooks/useIOSKeyboard";
 import { db } from "@/lib/db";
@@ -100,6 +104,7 @@ type Screen =
   | { id: "financialSettings" }
   | { id: "categories" }
   | { id: "debts" }
+  | { id: "debtHistory" }
   | { id: "debtPerson"; personKey: string };
 
 /** Rendered if the intro crashes: close it so the app behaves normally. */
@@ -139,22 +144,7 @@ function App() {
   useNotificationBridge();
 
   // ── Service worker update detection ──
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW();
-
-  useEffect(() => {
-    if (needRefresh) {
-      toast("Có bản cập nhật mới", {
-        action: {
-          label: "Cập nhật",
-          onClick: () => updateServiceWorker(true),
-        },
-        duration: Infinity,
-      });
-    }
-  }, [needRefresh, updateServiceWorker]);
+  useAppUpdate(isInitialized);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -168,7 +158,20 @@ function App() {
   }, []);
 
   const current = history[history.length - 1];
+
+  // Calendar and Overview reopen on their default month / tab, so an old
+  // position would point at different content — those start at the top.
+  const scrollKey =
+    current.id === "settings"
+      ? "settings"
+      : current.id === "main" && (current.tab === "home" || current.tab === "budget")
+        ? current.tab
+        : null;
+  const screenRef = useRef<HTMLDivElement>(null);
+  const { onScrollCapture, scrollToTop } = useScrollMemory(screenRef, scrollKey);
+
   const push = (screen: Screen) => {
+    forgetScroll(screen.id); // opened fresh, not returned to
     window.history.pushState({}, "");
     setHistory((prev) => [...prev, screen]);
   };
@@ -179,6 +182,11 @@ function App() {
   };
 
   const setTab = (tab: TabKey) => {
+    // Tapping the tab you are on goes back to the top, like native apps
+    if (current.id === "main" && current.tab === tab) {
+      scrollToTop();
+      return;
+    }
     localStorage.setItem("active-tab", tab);
     setHistory((prev) => {
       const last = prev[prev.length - 1];
@@ -301,6 +309,14 @@ function App() {
           <DebtListPage
             onBack={pop}
             onOpenPerson={(personKey) => push({ id: "debtPerson", personKey })}
+            onOpenHistory={() => push({ id: "debtHistory" })}
+          />
+        );
+      case "debtHistory":
+        return (
+          <DebtHistoryPage
+            onBack={pop}
+            onOpenPerson={(personKey) => push({ id: "debtPerson", personKey })}
           />
         );
       case "debtPerson":
@@ -333,8 +349,14 @@ function App() {
           each screen on a rounded sheet rising over it. Home draws its own
           header on the band and its own sheet (see HomePage). */}
       <OfflineIndicator />
-      {!isHome && <div className="app-band shrink-0" aria-hidden />}
+      {!isHome && (
+        <div className="app-band relative isolate shrink-0 overflow-hidden" aria-hidden>
+          <CuteDecor scene="band" />
+        </div>
+      )}
       <div
+        ref={screenRef}
+        onScrollCapture={onScrollCapture}
         className={`flex min-h-0 flex-1 flex-col ${isHome ? "" : "app-sheet overflow-hidden"} ${
           showBottomNav && !isHome ? "pb-24" : ""
         }`}

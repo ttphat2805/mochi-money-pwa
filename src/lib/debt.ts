@@ -1,6 +1,6 @@
 import type { Debt, DebtDirection, DebtPayment } from '@/types'
 import { CATEGORY_COLORS } from '@/types'
-import { formatVND, getTodayString } from '@/lib/utils'
+import { formatDateToString, formatVND, getTodayString } from '@/lib/utils'
 
 /* ───────────────────────────────────────────
    Pure helpers for the debt book (Sổ nợ).
@@ -72,6 +72,11 @@ export function formatDebtDate(dateStr: string): string {
   return y === thisYear ? `${d}/${m}` : `${d}/${m}/${String(y).slice(2)}`
 }
 
+/** Local (VN) day a debt was settled. settledAt is UTC, so slicing it is a day off before 7am. */
+export function getSettledDate(debt: Debt): string {
+  return debt.settledAt ? formatDateToString(new Date(debt.settledAt)) : debt.date
+}
+
 export function sumPayments(payments: DebtPayment[]): number {
   return payments.reduce((s, p) => s + p.amount, 0)
 }
@@ -137,25 +142,6 @@ export function buildReminderText(debt: Debt, remaining: number): string {
     return `${debt.personName} ơi, mình vẫn nhớ đang mượn ${debt.title || 'đồ'} của bạn từ ${when} nha, sẽ trả sớm 🙏`
   }
   return `${debt.personName} ơi, mình còn nợ bạn ${formatVND(remaining)}đ từ ${when} nha, sẽ trả sớm 🙏`
-}
-
-/* ── Search ─────────────────────────────────────────────── */
-
-/** Lowercase + strip Vietnamese diacritics so "tuan" finds "Tuấn". */
-export function foldVietnamese(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toLowerCase()
-    .trim()
-}
-
-export function debtMatchesQuery(debt: Debt, query: string): boolean {
-  const q = foldVietnamese(query)
-  if (!q) return true
-  return [debt.personName, debt.title ?? '', debt.note ?? ''].some((f) => foldVietnamese(f).includes(q))
 }
 
 /* ── Settle rules ───────────────────────────────────────── */
@@ -232,4 +218,108 @@ export function buildPersonReminderText(
   const items = lend.filter((o) => o.debt.kind === 'item').map((o) => o.debt.title || 'đồ')
   const parts = [money > 0 && `${formatVND(money)}đ`, items.length > 0 && items.join(', ')].filter(Boolean)
   return `Ê ${name} ơi, tổng kết sổ nợ nè: ${parts.join(' + ')} nha 😄`
+}
+
+/* ── Lending history ────────────────────────────────────── */
+
+export interface LendRecord {
+  debt: Debt
+  payments: DebtPayment[]
+  remaining: number
+}
+
+export interface BorrowerStats {
+  key: string
+  name: string
+  /** All money ever lent to this person, repaid or not */
+  totalLent: number
+  /** Money still outstanding */
+  remaining: number
+  /** Times they borrowed (money + items) */
+  count: number
+  itemCount: number
+  openItemCount: number
+  /** Most recent borrow, 'YYYY-MM-DD' */
+  lastDate: string
+}
+
+export interface LendHistory {
+  /** Everyone who ever borrowed, biggest total first */
+  borrowers: BorrowerStats[]
+  totalLent: number
+  /** Most money that was out at the same time, and the first day it happened */
+  peak: { amount: number; date: string } | null
+  largest: Debt | null
+}
+
+/** Who has borrowed from me, how much, and the most I ever had lent out. */
+export function buildLendHistory(records: LendRecord[]): LendHistory {
+  const people = new Map<string, BorrowerStats>()
+  // Per day: money going out and coming back
+  const flow = new Map<string, { out: number; back: number }>()
+  const addFlow = (date: string, side: 'out' | 'back', amount: number) => {
+    const day = flow.get(date) ?? { out: 0, back: 0 }
+    day[side] += amount
+    flow.set(date, day)
+  }
+  let totalLent = 0
+  let largest: Debt | null = null
+
+  for (const { debt, payments, remaining } of records) {
+    if (debt.direction !== 'lend') continue
+    const key = normalizePersonName(debt.personName)
+    let person = people.get(key)
+    if (!person) {
+      person = {
+        key,
+        name: debt.personName,
+        totalLent: 0,
+        remaining: 0,
+        count: 0,
+        itemCount: 0,
+        openItemCount: 0,
+        lastDate: debt.date,
+      }
+      people.set(key, person)
+    }
+    person.count++
+    if (debt.date > person.lastDate) person.lastDate = debt.date
+
+    if (debt.kind === 'item') {
+      person.itemCount++
+      if (!debt.settledAt) person.openItemCount++
+      continue
+    }
+    person.totalLent += debt.amount
+    person.remaining += remaining
+    totalLent += debt.amount
+    if (!largest || debt.amount > largest.amount) largest = debt
+
+    addFlow(debt.date, 'out', debt.amount)
+    // Never let one debt pay back more than it lent, or before it was lent
+    let left = debt.amount
+    for (const p of [...payments].sort((a, b) => a.date.localeCompare(b.date))) {
+      const amount = Math.min(left, p.amount)
+      addFlow(p.date < debt.date ? debt.date : p.date, 'back', amount)
+      left -= amount
+    }
+    if (debt.settledAt && left > 0) addFlow(getSettledDate(debt), 'back', left)
+  }
+
+  let current = 0
+  let peak: LendHistory['peak'] = null
+  for (const [date, { out, back }] of [...flow].sort(([a], [b]) => a.localeCompare(b))) {
+    current += out // before same-day repayments: that money was out that day
+    if (current > (peak?.amount ?? 0)) peak = { amount: current, date }
+    current -= back
+  }
+
+  return {
+    borrowers: [...people.values()].sort(
+      (a, b) => b.totalLent - a.totalLent || b.itemCount - a.itemCount || a.name.localeCompare(b.name, 'vi'),
+    ),
+    totalLent,
+    peak,
+    largest,
+  }
 }

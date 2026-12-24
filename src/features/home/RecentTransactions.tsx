@@ -1,7 +1,8 @@
 import * as React from 'react'
 import { useState, useCallback, useMemo, useRef } from 'react'
-import { cn, formatVND, getVietnameseDateLabel, sumSpent, tint } from '@/lib/utils'
+import { cn, formatVND, getTodayString, getVietnameseDateLabel, inkColor, sumSpent, tint } from '@/lib/utils'
 import { CategoryFilterChips } from '@/components/CategoryFilterChips'
+import { CloseButton } from '@/components/CloseButton'
 import { NoteBadge } from '@/components/NoteBadge'
 import { TransactionDetailSheet } from '@/features/transactions/TransactionDetailSheet'
 import { TransactionSearchSheet } from '@/features/transactions/TransactionSearchSheet'
@@ -16,10 +17,10 @@ import { triggerHaptic } from '@/lib/haptic'
 const SWIPE_HINT_KEY = 'mochi_swipe_hint_seen'
 const SWIPE_OPEN_X = -70
 
-// Small header buttons keep their 28px look; an invisible ::after grows the
+// Small header buttons keep their 36px look; an invisible ::after grows the
 // hit area to ≥44px (same pattern as closeButtonClass)
-const hitAreaY = 'relative !min-h-0 after:absolute after:-inset-y-2 after:inset-x-0 after:content-[""]'
-const hitAreaXY = 'relative !min-h-0 after:absolute after:-inset-2 after:content-[""]'
+const hitAreaY = 'relative !min-h-0 after:absolute after:-inset-y-1 after:inset-x-0 after:content-[""]'
+const hitAreaXY = 'relative !min-h-0 after:absolute after:-inset-1 after:content-[""]'
 
 interface RecentTransactionsProps {
   transactions: HomeData['recentTransactions']
@@ -30,6 +31,7 @@ type GroupedDay = {
   label: string
   date: string
   total: number
+  showTotal: boolean
   items: HomeData['recentTransactions']
 }
 
@@ -59,17 +61,18 @@ function groupByDate(
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, items]) => ({
       date,
-      label: getVietnameseDateLabel(date),
+      // The year only matters when it isn't this one
+      label: getVietnameseDateLabel(date).replace(`/${getTodayString().slice(0, 4)}`, ''),
       // sumSpent excludes isNote; deleted rows are already filtered upstream
       total: sumSpent(totals.get(date) ?? items),
+      showTotal: (totals.get(date) ?? items).length > 1,
       items,
     }))
 }
 
-// How many rows to show: 8 by default (as before), more when a category
-// filter narrows the list down
+// Rows shown without a filter. A filtered list shows every match in the loaded
+// window, so the count and total above it always match the rows below.
 const DEFAULT_VISIBLE = 8
-const FILTERED_VISIBLE = 20
 
 export const RecentTransactions = React.memo(({ transactions, onViewAll }: RecentTransactionsProps) => {
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null)
@@ -84,9 +87,7 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
   const activeCategories = useMemo(() => {
     const seen = new Map<number, BudgetCategory>()
     for (const tx of transactions) {
-      if (tx.category?.id != null && !seen.has(tx.category.id)) {
-        seen.set(tx.category.id, tx.category)
-      }
+      if (tx.category?.id != null && !seen.has(tx.category.id)) seen.set(tx.category.id, tx.category)
     }
     return [...seen.values()]
   }, [transactions])
@@ -97,6 +98,8 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
     setSelectedCategoryId(null)
   }
 
+  const activeCategory = activeCategories.find((c) => c.id === selectedCategoryId)
+
   const filtered = useMemo(
     () =>
       selectedCategoryId != null
@@ -106,7 +109,7 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
   )
 
   const groups = useMemo(() => {
-    const visible = filtered.slice(0, selectedCategoryId != null ? FILTERED_VISIBLE : DEFAULT_VISIBLE)
+    const visible = selectedCategoryId != null ? filtered : filtered.slice(0, DEFAULT_VISIBLE)
     return groupByDate(visible, filtered)
   }, [filtered, selectedCategoryId])
 
@@ -131,15 +134,15 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className={cn(hitAreaXY, 'size-7 rounded-full glass flex items-center justify-center text-text-muted active:scale-90 transition-transform')}
+                className={cn(hitAreaXY, 'size-9 rounded-full border border-border bg-card flex items-center justify-center text-text-muted active:scale-90 transition-transform')}
                 aria-label="Tìm giao dịch"
               >
-                <Search size={13} strokeWidth={2.5} aria-hidden />
+                <Search size={16} strokeWidth={2.25} aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={onViewAll}
-                className={cn(hitAreaY, 'flex items-center gap-0.5 h-7 pl-3 pr-2 rounded-full bg-fill text-[12px] text-accent-dark font-semibold active:opacity-60 transition-opacity')}
+                className={cn(hitAreaY, 'flex items-center gap-0.5 h-9 pl-3.5 pr-2.5 rounded-full border border-border bg-card text-[12px] text-accent-dark font-semibold active:opacity-60 transition-opacity')}
               >
                 Xem tất cả
                 <ChevronRight size={13} className="mt-px" aria-hidden />
@@ -148,15 +151,26 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
           )}
         </div>
 
-        {/* Category filter — edge-to-edge scroll, only useful with 2+ categories */}
+        {/* Edge-to-edge row, only useful with 2+ categories */}
         {activeCategories.length >= 2 && (
           <CategoryFilterChips
             className="-mx-4 mb-3"
             categories={activeCategories}
             selectedId={selectedCategoryId}
             onSelect={setSelectedCategoryId}
-            fadeFrom="from-bg"
           />
+        )}
+
+        {/* What the filter shows, and the way out of it */}
+        {activeCategory && (
+          <div className="mb-3 flex items-center gap-3 rounded-[20px] border border-border bg-card px-4 py-2.5">
+            <CategoryIcon icon={activeCategory.icon} size={20} color={inkColor(activeCategory.color)} />
+            <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-muted">
+              {activeCategory.name} · {filtered.length} khoản
+            </p>
+            <p className="font-num text-[15px] font-black text-text">{formatVND(sumSpent(filtered))}đ</p>
+            <CloseButton label="Bỏ lọc danh mục" onClick={() => setSelectedCategoryId(null)} />
+          </div>
         )}
 
         {transactions.length === 0 ? (
@@ -172,28 +186,24 @@ export const RecentTransactions = React.memo(({ transactions, onViewAll }: Recen
           // shortens the list (prevents vertical scroll jumps).
           <div className={selectedCategoryId != null ? 'flex flex-col gap-3 min-h-[280px]' : 'flex flex-col gap-3'}>
             {groups.map((group, gi) => (
-              <div key={group.date}>
-                {/* Day header */}
-                <div className="flex items-center justify-between mb-2 px-1">
-                  <span className="text-[12px] font-bold text-text-muted">{group.label}</span>
-                  <span className="font-num text-[11px] text-text-hint font-medium">
-                    −{formatVND(group.total)}đ
-                  </span>
+              // Rows stay opaque (bg-card) so the swipe-delete layer is hidden
+              <div key={group.date} className="overflow-hidden rounded-[24px] border border-border bg-card shadow-card">
+                <div className="flex items-center justify-between px-4 pt-3 pb-1">
+                  <span className="text-[13px] font-bold text-text">{group.label}</span>
+                  {/* A single row already shows the same amount */}
+                  {group.showTotal && (
+                    <span className="font-num text-[12px] text-text-muted">−{formatVND(group.total)}đ</span>
+                  )}
                 </div>
-
-                {/* Transactions card */}
-                {/* Rows stay opaque (bg-card) so the swipe-delete layer is hidden */}
-                <div className="bg-card rounded-[24px] overflow-hidden border border-border shadow-card">
-                  {group.items.map((tx, i) => (
-                    <TransactionRow
-                      key={tx.id}
-                      tx={tx}
-                      isLast={i === group.items.length - 1}
-                      onSelect={handleSelect}
-                      showSwipeHint={showSwipeHint && gi === 0 && i === 0}
-                    />
-                  ))}
-                </div>
+                {group.items.map((tx, i) => (
+                  <TransactionRow
+                    key={tx.id}
+                    tx={tx}
+                    isLast={i === group.items.length - 1}
+                    onSelect={handleSelect}
+                    showSwipeHint={showSwipeHint && gi === 0 && i === 0}
+                  />
+                ))}
               </div>
             ))}
           </div>
@@ -334,6 +344,7 @@ const TransactionRow = React.memo(({
       <motion.button
         type="button"
         drag="x"
+        dragDirectionLock
         dragConstraints={{ left: SWIPE_OPEN_X, right: 0 }}
         dragElastic={0.05}
         style={{ x }}

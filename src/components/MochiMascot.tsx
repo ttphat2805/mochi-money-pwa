@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { cn } from '@/lib/utils'
+import type { MochiMood } from '@/lib/mochiMood'
 
 interface MochiMascotProps {
   /** Rendered width in px (height follows the 300×250 artwork) */
@@ -8,6 +9,8 @@ interface MochiMascotProps {
   animated?: boolean
   /** Hide the "đ" coin, e.g. for non-money empty states */
   withCoin?: boolean
+  /** Facial expression */
+  mood?: MochiMood
   /** Play the jump + blink reaction once (remount with a new `key` to replay) */
   reacting?: boolean
   className?: string
@@ -17,7 +20,7 @@ interface MochiMascotProps {
  * Mochi — the app mascot (same artwork as the app icon, without the tile).
  * Master file: design-system/moneyapp/brand/mochi-icon.svg.
  */
-export function MochiMascot({ size = 96, animated = true, withCoin = true, reacting = false, className }: MochiMascotProps) {
+export function MochiMascot({ size = 96, animated = true, withCoin = true, mood = 'happy', reacting = false, className }: MochiMascotProps) {
   // Unique gradient ids — several mascots can be on screen at once
   const uid = useId().replace(/:/g, '')
   const body = `mochi-body-${uid}`
@@ -59,15 +62,12 @@ export function MochiMascot({ size = 96, animated = true, withCoin = true, react
         <ellipse cx="196" cy="226" rx="38" ry="18" transform="rotate(-28 196 226)" fill="#FFFFFF" opacity="0.95" />
 
         <g className="mochi-eyes">
-          <ellipse cx="218" cy="292" rx="12" ry="16" fill="#1B2547" />
-          <ellipse cx="294" cy="292" rx="12" ry="16" fill="#1B2547" />
-          <circle cx="222" cy="285" r="4.5" fill="#FFFFFF" />
-          <circle cx="298" cy="285" r="4.5" fill="#FFFFFF" />
+          <Eyes mood={mood} />
         </g>
 
         <ellipse cx="184" cy="326" rx="20" ry="11" fill="#FF8FA8" opacity="0.75" />
         <ellipse cx="328" cy="322" rx="17" ry="10" fill="#FF8FA8" opacity="0.75" />
-        <path d="M242 318 Q256 333 270 318" fill="none" stroke="#1B2547" strokeWidth="7" strokeLinecap="round" />
+        <Mouth mood={mood} />
 
         {withCoin && (
           <>
@@ -88,4 +88,42 @@ export function MochiMascot({ size = 96, animated = true, withCoin = true, react
       </g>
     </svg>
   )
+}
+
+const INK = '#1B2547'
+
+function Eyes({ mood }: { mood: MochiMood }) {
+  if (mood === 'proud' || mood === 'sleepy') {
+    // Closed eyes: arched up when smiling, down when asleep
+    const bend = mood === 'proud' ? -20 : 14
+    return (
+      <g fill="none" stroke={INK} strokeWidth="8" strokeLinecap="round">
+        <path d={`M203 296 q15 ${bend} 30 0`} />
+        <path d={`M279 296 q15 ${bend} 30 0`} />
+      </g>
+    )
+  }
+  return (
+    <>
+      <ellipse cx="218" cy="292" rx="12" ry="16" fill={INK} />
+      <ellipse cx="294" cy="292" rx="12" ry="16" fill={INK} />
+      <circle cx="222" cy="285" r="4.5" fill="#FFFFFF" />
+      <circle cx="298" cy="285" r="4.5" fill="#FFFFFF" />
+    </>
+  )
+}
+
+function Mouth({ mood }: { mood: MochiMood }) {
+  if (mood === 'proud') return <path d="M238 316 Q256 346 274 316 Z" fill="#D9536F" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
+  if (mood === 'sleepy') return <ellipse cx="256" cy="326" rx="8" ry="9" fill={INK} />
+  if (mood === 'worried') {
+    return (
+      <>
+        <path d="M242 330 Q256 316 270 330" fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" />
+        {/* Sweat drop */}
+        <path d="M338 222 C350 240 354 248 354 256 A16 16 0 0 1 322 256 C322 248 326 240 338 222 Z" fill="#7DB8FF" />
+      </>
+    )
+  }
+  return <path d="M242 318 Q256 333 270 318" fill="none" stroke={INK} strokeWidth="7" strokeLinecap="round" />
 }

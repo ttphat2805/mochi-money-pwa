@@ -35,7 +35,7 @@ function SheetOverlay({
     <Drawer.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 mx-auto max-w-[480px] z-50 bg-black/40 backdrop-blur-[2px] transition-opacity duration-200",
+        "fixed inset-0 mx-auto max-w-[480px] z-50 bg-black/45 transition-opacity duration-200",
         className,
       )}
       {...props}

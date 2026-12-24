@@ -39,6 +39,8 @@ const LEVEL: Record<Level, { label: string; from: string; to: string; ink: strin
 }
 
 interface MoneyFlowCardProps {
+  /** 1–12 */
+  month: number
   monthTotal: number
   settings: FinancialSettings | null
   /** This month's extra incomes (same source as the budget, lib/budget.ts) */
@@ -49,7 +51,7 @@ interface MoneyFlowCardProps {
  * Month money-flow gauge: how much of this month's income (salary + extra
  * incomes) has gone out, and how much is still kept.
  */
-export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCardProps) {
+export function MoneyFlowCard({ month, monthTotal, settings, extraIncome }: MoneyFlowCardProps) {
   const reduce = useReducedMotion()
   const moneyIn = (settings?.income ?? 0) + extraIncome
   const moneyOut = monthTotal
@@ -57,13 +59,16 @@ export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCa
   const rawPct = moneyIn > 0 ? moneyOut / moneyIn : 0
   const spentPct = Math.min(1, rawPct)
 
+  const saving = settings?.savingTarget ?? 0
+
   const level: Level = rawPct > 1 ? 'over' : rawPct >= 0.85 ? 'warn' : 'ok'
   const tone = LEVEL[level]
+  const knob = polar(180 + spentPct * 180)
 
   return (
-    <div className="glass mx-4 mt-4 rounded-[28px] p-5">
+    <div className="glass rounded-[28px] p-5">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[15px] font-black tracking-tight text-text">Dòng tiền tháng này</p>
+        <h2 className="text-[15px] font-bold text-text">Dòng tiền tháng {month}</h2>
         {moneyIn > 0 && (
           <span
             className="rounded-full px-2.5 py-1 text-[11px] font-bold"
@@ -93,7 +98,7 @@ export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCa
               viewBox="0 0 240 124"
               className="w-[270px] max-w-full overflow-visible"
               role="img"
-              aria-label={`Đã chi ${Math.round(rawPct * 100)}% thu nhập tháng này`}
+              aria-label={`Đã chi ${Math.round(rawPct * 100)}% thu nhập tháng ${month}`}
             >
               <defs>
                 <linearGradient id="flow-arc" x1="0" y1="1" x2="1" y2="0">
@@ -118,17 +123,16 @@ export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCa
                 />
               )}
 
-              {/* Knob at the spent/kept boundary — rotated around the center
-                  so it always sits exactly on the ring */}
+              {/* Knob at the spent/kept boundary, shown once the arc gets there */}
               <motion.g
-                style={{ transformOrigin: `${CX}px ${CY}px` }}
-                initial={reduce ? false : { rotate: 0 }}
-                animate={{ rotate: spentPct * 180 }}
-                transition={{ type: 'spring', bounce: 0.2, duration: 0.9 }}
+                key={spentPct}
+                initial={reduce ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.25, delay: 0.45 }}
               >
-                <circle cx={CX - R} cy={CY} r={13} style={{ fill: tint(tone.from, 25) }} />
-                <circle cx={CX - R} cy={CY} r={9.5} fill="#FFFFFF" />
-                <circle cx={CX - R} cy={CY} r={9.5} fill="none" strokeWidth={3} style={{ stroke: tone.from }} />
+                <circle cx={knob.x} cy={knob.y} r={13} style={{ fill: tint(tone.from, 25) }} />
+                <circle cx={knob.x} cy={knob.y} r={9.5} fill="#FFFFFF" />
+                <circle cx={knob.x} cy={knob.y} r={9.5} fill="none" strokeWidth={3} style={{ stroke: tone.from }} />
               </motion.g>
 
               {/* Center readout */}
@@ -154,6 +158,12 @@ export function MoneyFlowCard({ monthTotal, settings, extraIncome }: MoneyFlowCa
               <FlowTile label="Chi quá" value={-kept} icon={PiggyBank} color="var(--color-danger)" ink="var(--color-danger-text)" negative />
             )}
           </div>
+          {saving > 0 && (
+            <p className="mt-3 text-center text-[12px] text-text-muted">
+              Mục tiêu tiết kiệm <span className="font-num font-bold text-text">{formatShort(saving)}</span>
+              {kept >= saving ? ' · đang giữ được' : ` · thiếu ${formatShort(saving - kept)}`}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -180,7 +190,7 @@ function FlowTile({
     <div className="rounded-[18px] bg-fill px-2.5 py-3">
       <div className="flex items-center gap-1.5">
         <span
-          className="flex size-6 shrink-0 items-center justify-center rounded-full"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full max-[359px]:hidden"
           style={{ background: tint(color, 18), color: ink }}
           aria-hidden
         >
@@ -188,7 +198,7 @@ function FlowTile({
         </span>
         <span className="truncate text-[11px] font-semibold text-text-muted">{label}</span>
       </div>
-      <p className="font-num mt-2 text-[17px] leading-none font-black tracking-tight" style={{ color: negative ? ink : 'var(--color-text)' }}>
+      <p className="font-num mt-2 text-[clamp(14px,4.4vw,17px)] leading-none font-black tracking-tight" style={{ color: negative ? ink : 'var(--color-text)' }}>
         {negative ? '−' : ''}<CountUp value={value} format={formatShort} />
       </p>
     </div>

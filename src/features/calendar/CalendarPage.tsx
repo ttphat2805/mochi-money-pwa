@@ -153,7 +153,7 @@ export function CalendarPage() {
       </header>
 
       {/* ── Scrollable body ── */}
-      <div className="flex-1 min-h-0 relative z-10 overflow-y-auto scrollbar-hide pb-24">
+      <div data-main-scroll className="flex-1 min-h-0 relative z-10 overflow-y-auto scrollbar-hide pb-24">
         <div className="flex flex-col gap-4 pt-1 pb-4">
           {cal.isLoading ? (
             <CalendarSkeleton

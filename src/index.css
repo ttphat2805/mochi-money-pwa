@@ -202,9 +202,12 @@ input[type="search"]::-webkit-search-decoration {
   display: none;
 }
 
-/* Improve keyboard appearance for all inputs */
-input, textarea {
-  @apply outline-none border-none;
+/* Improve keyboard appearance for all inputs. In the base layer, so a field's
+   own border / focus-border classes still win. */
+@layer base {
+  input, textarea {
+    @apply outline-none border-none;
+  }
 }
 
 /* Fix for iOS bottom gap in some scroll containers */
@@ -215,6 +218,10 @@ input, textarea {
 /* Smooth momentum scrolling on iOS for scrollable containers */
 .overflow-y-auto, .overflow-x-auto, [class*="overflow"] {
   -webkit-overflow-scrolling: touch;
+}
+/* A list that hits its end must not drag the screen or sheet behind it */
+.overflow-y-auto {
+  overscroll-behavior-y: contain;
 }
 
 /* Slide-up keyframe for InstallBanner + Home sections */
@@ -403,6 +410,27 @@ body.dev-shell #root::before {
   background: var(--color-bg);
   border-radius: 32px 32px 0 0;
   box-shadow: 0 -12px 32px -16px rgba(var(--shadow-rgb), 0.35);
+  position: relative;
+  isolation: isolate;                /* keeps the wallpaper (z -1) inside the sheet */
+}
+
+/* Mochi wallpaper: one tile (mochi, coin, cloud, stars) used as a mask, so its
+   color follows the accent. Static and faint; cards on top must be opaque. */
+.app-sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--color-accent);
+  opacity: 0.08;
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cpath fill-rule='evenodd' transform='translate(4 -8) rotate(-10) scale(.17)' d='M120 322C120 232 182 168 256 168 330 168 392 232 392 322 392 378 342 400 256 400 170 400 120 378 120 322ZM206 292a12 16 0 1 0 24 0 12 16 0 1 0-24 0ZM282 292a12 16 0 1 0 24 0 12 16 0 1 0-24 0Z'/%3E%3Cpath fill-rule='evenodd' transform='translate(122 150) rotate(9) scale(.2)' d='M120 322C120 232 182 168 256 168 330 168 392 232 392 322 392 378 342 400 256 400 170 400 120 378 120 322ZM206 292a12 16 0 1 0 24 0 12 16 0 1 0-24 0ZM282 292a12 16 0 1 0 24 0 12 16 0 1 0-24 0Z'/%3E%3Cpath fill-rule='evenodd' transform='translate(182 22) rotate(-12) scale(1.45)' d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 3.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z'/%3E%3Cpath fill-rule='evenodd' transform='translate(28 208) rotate(14) scale(1.15)' d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm0 3.5a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15Zm0 2.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z'/%3E%3Cpath transform='translate(98 92) scale(1.1)' d='M13 28a10 10 0 0 1-1-19.9A13 13 0 0 1 36.6 11 8.6 8.6 0 0 1 38 28Z'/%3E%3Cpath transform='translate(118 18) rotate(12) scale(0.8)' d='M12 4.5l2.2 4.7 5.1.7-3.7 3.6.9 5.1L12 16.1l-4.5 2.5.9-5.1-3.7-3.6 5.1-.7Z' stroke='%23000' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath transform='translate(222 108) rotate(-10) scale(0.95)' d='M12 4.5l2.2 4.7 5.1.7-3.7 3.6.9 5.1L12 16.1l-4.5 2.5.9-5.1-3.7-3.6 5.1-.7Z' stroke='%23000' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath transform='translate(24 128) rotate(16) scale(0.85)' d='M12 4.5l2.2 4.7 5.1.7-3.7 3.6.9 5.1L12 16.1l-4.5 2.5.9-5.1-3.7-3.6 5.1-.7Z' stroke='%23000' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath transform='translate(100 216) rotate(-14) scale(0.6)' d='M12 4.5l2.2 4.7 5.1.7-3.7 3.6.9 5.1L12 16.1l-4.5 2.5.9-5.1-3.7-3.6 5.1-.7Z' stroke='%23000' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--tile) 0 0 / 260px 260px repeat;
+  mask: var(--tile) 0 0 / 260px 260px repeat;
+}
+:root[data-theme="light"] .app-sheet::before {
+  opacity: 0.055;
 }
 
 /* Band above the sheet on pushed screens / non-home tabs: status bar + a
@@ -430,14 +458,14 @@ body.dev-shell #root::before {
 }
 
 .app-ambient {
-  background-color: var(--color-bg);
   background-image:
     radial-gradient(120% 50% at 0% -10%, rgba(var(--color-accent-rgb), 0.12) 0%, transparent 55%),
     radial-gradient(80% 40% at 50% 110%, rgba(var(--color-accent-rgb), 0.06) 0%, transparent 70%);
 }
 
 .glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 100%);
+  /* Opaque base: the sheet's wallpaper must not show through data */
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.025) 100%), var(--color-bg);
   border: 1px solid var(--color-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
@@ -459,7 +487,8 @@ body.dev-shell #root::before {
 .glass-accent {
   background:
     radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 45%),
-    linear-gradient(150deg, rgba(var(--color-accent-rgb), 0.95) 0%, rgba(var(--color-accent-rgb), 0.7) 100%);
+    linear-gradient(150deg, rgba(var(--color-accent-rgb), 0.95) 0%, rgba(var(--color-accent-rgb), 0.7) 100%),
+    var(--color-bg);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
@@ -564,7 +593,20 @@ button, [role="button"], a, input, select {
   touch-action: manipulation;
 }
 
-button, label, .nav-item {
+/* Every button answers a touch at once. Buttons with their own press style
+   (any `active…` class) are left alone. */
+@layer base {
+  button:active:not(:disabled, [role="switch"], [class*="active"]) {
+    opacity: 0.65;
+  }
+}
+
+/* Tab bar steps aside while the keyboard is up (set in useIOSKeyboard) */
+html[data-keyboard] .app-nav {
+  visibility: hidden;
+}
+
+button, [role="button"], label, nav, .nav-item {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -693,7 +735,8 @@ button, label, .nav-item {
   --lg-rim: 0.28;
   background:
     linear-gradient(135deg, rgba(var(--color-accent-rgb), 0.16) 0%, rgba(var(--color-accent-rgb), 0.04) 60%),
-    rgba(255, 255, 255, 0.04);
+    linear-gradient(rgba(255, 255, 255, 0.04) 0 0),
+    var(--color-bg);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 18px 36px -18px rgba(0, 0, 0, 0.6),
@@ -704,7 +747,8 @@ button, label, .nav-item {
   --lg-rim: 1;
   background:
     linear-gradient(135deg, rgba(var(--color-accent-rgb), 0.14) 0%, rgba(var(--color-accent-rgb), 0.03) 60%),
-    rgba(255, 255, 255, 0.55);
+    linear-gradient(rgba(255, 255, 255, 0.55) 0 0),
+    var(--color-bg);
   box-shadow:
     inset 0 -1px 0 rgba(255, 255, 255, 0.6),
     0 18px 36px -20px rgba(var(--shadow-rgb), 0.45),
@@ -882,3 +926,18 @@ button, label, .nav-item {
 .mochi-bubble[data-placement='top']::after { bottom: -6px; border-top: 0; border-left: 0; }
 .mochi-bubble[data-placement='bottom']::after { top: -6px; border-bottom: 0; border-right: 0; }
 .mochi-bubble[data-align='start']::after { left: 22px; }
+
+/* Static speech bubble beside Mochi (features/dashboard/MochiSays.tsx) */
+.mochi-says::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  background: inherit;
+  border: inherit;
+  border-top: 0;
+  border-right: 0;
+  transform: translateY(-50%) rotate(45deg);
+}

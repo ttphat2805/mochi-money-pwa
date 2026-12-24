@@ -362,6 +362,7 @@ export function TransactionDetailSheet({
                   <span className="sr-only">Ghi chú</span>
                   <input
                     type="text"
+                    autoComplete="off"
                     enterKeyHint="done"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}

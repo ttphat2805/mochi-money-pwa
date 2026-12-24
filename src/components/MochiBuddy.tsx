@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { triggerHaptic } from '@/lib/haptic'
 import { cn } from '@/lib/utils'
+import type { MochiMood } from '@/lib/mochiMood'
 import { MochiMascot } from './MochiMascot'
 
 const GREETINGS = [
@@ -18,6 +19,7 @@ const BUBBLE_MS = 1800
 interface MochiBuddyProps {
   size?: number
   withCoin?: boolean
+  mood?: MochiMood
   /** Where the speech bubble pops up */
   bubble?: 'top' | 'bottom'
   /** Bubble alignment — 'start' for mascots near the screen's left edge */
@@ -29,7 +31,7 @@ interface MochiBuddyProps {
  * Tappable mascot: jumps, blinks and says a short random greeting.
  * The bubble is announced to screen readers (role="status").
  */
-export function MochiBuddy({ size = 96, withCoin = true, bubble = 'top', align = 'center', className }: MochiBuddyProps) {
+export function MochiBuddy({ size = 96, withCoin = true, mood, bubble = 'top', align = 'center', className }: MochiBuddyProps) {
   const [tapCount, setTapCount] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
   const lastIndex = useRef(-1)
@@ -58,7 +60,7 @@ export function MochiBuddy({ size = 96, withCoin = true, bubble = 'top', align =
         className="!min-h-0 inline-flex items-center justify-center rounded-full outline-offset-4 [-webkit-tap-highlight-color:transparent]"
       >
         {/* New key per tap restarts the reaction animation */}
-        <MochiMascot key={tapCount} size={size} withCoin={withCoin} reacting={tapCount > 0} />
+        <MochiMascot key={tapCount} size={size} withCoin={withCoin} mood={mood} reacting={tapCount > 0} />
       </button>
 
       <AnimatePresence>

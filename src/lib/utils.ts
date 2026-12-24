@@ -9,13 +9,16 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+// Shared: building an Intl formatter is slow, and lists format an amount per row
+const VND_FORMAT = new Intl.NumberFormat('vi-VN')
+
 /**
  * Format a number as Vietnamese Dong (VND).
  * Uses dot separator: 35000 → "35.000"
  * Stored as a raw number in DB, only formatted for display.
  */
 export function formatVND(amount: number): string {
-  return new Intl.NumberFormat('vi-VN').format(amount)
+  return VND_FORMAT.format(amount)
 }
 
 /**
@@ -64,13 +67,14 @@ export function sumSpent(txs: { amount: number; isNote?: boolean }[]): number {
   return txs.reduce((s, t) => s + (t.isNote ? 0 : t.amount), 0)
 }
 
+// Shared: building an Intl formatter is slow, and lists format a date per row
+const VN_DATE_FORMAT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
+
 /**
  * Format a Date object as 'YYYY-MM-DD' string in Asia/Ho_Chi_Minh timezone.
  */
 export function formatDateToString(date: Date): string {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(date)
+  return VN_DATE_FORMAT.format(date)
 }
 
 /**

@@ -1,32 +1,28 @@
 import { CategoryIcon } from '@/components/CategoryIcon'
 import { triggerHaptic } from '@/lib/haptic'
-import { cn } from '@/lib/utils'
+import { cn, inkColor, tint } from '@/lib/utils'
 import type { BudgetCategory } from '@/types'
-import { motion } from 'framer-motion'
+import { LayoutGrid } from 'lucide-react'
 import * as React from 'react'
 
 interface CategoryFilterChipsProps {
   categories: BudgetCategory[]
   selectedId: number | null
   onSelect: (id: number | null) => void
-  /** Gradient start class for the edge fades — must match the page background */
-  fadeFrom?: string
   className?: string
 }
 
 /**
- * Compact, borderless category filter row.
- * A single dark pill springs between chips (framer layoutId) — chips
- * themselves never change size, so the row stays perfectly stable.
+ * One-tap category filter: a row of round icons with the name underneath.
+ * Narrow items keep 5-6 categories in view, and items never change size, so
+ * the row stays stable. Tap the active one again to clear it.
  */
 export function CategoryFilterChips({
   categories,
   selectedId,
   onSelect,
-  fadeFrom = 'from-bg',
   className,
 }: CategoryFilterChipsProps) {
-  const pillId = React.useId()
   const scrollerRef = React.useRef<HTMLDivElement>(null)
   const chipRefs = React.useRef(new Map<string, HTMLButtonElement>())
 
@@ -59,89 +55,91 @@ export function CategoryFilterChips({
   }
 
   return (
-    <div className={cn('relative', className)}>
-      <div className={cn('pointer-events-none absolute inset-y-0 left-0 z-10 w-5 bg-linear-to-r to-transparent', fadeFrom)} />
-      <div className={cn('pointer-events-none absolute inset-y-0 right-0 z-10 w-5 bg-linear-to-l to-transparent', fadeFrom)} />
-
-      <div
-        ref={scrollerRef}
-        className="flex items-center gap-1.5 overflow-x-auto px-4 py-1 scrollbar-hide touch-pan-x"
-        style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain' }}
-      >
-        <Chip
-          chipRef={registerChip('all')}
-          pillId={pillId}
-          isActive={selectedId == null}
-          onClick={() => handleSelect(null)}
-          label="Tất cả"
-        />
-
-        {categories.map((cat) => {
-          const isActive = selectedId === cat.id
-          return (
-            <Chip
-              key={cat.id}
-              chipRef={registerChip(String(cat.id))}
-              pillId={pillId}
-              isActive={isActive}
-              onClick={() => handleSelect(isActive ? null : cat.id!)}
-              icon={cat.icon}
-              label={cat.name}
-            />
-          )
-        })}
-      </div>
+    <div
+      ref={scrollerRef}
+      role="group"
+      aria-label="Lọc theo danh mục"
+      // Edge fade is a mask, not a gradient, so the page wallpaper shows through
+      className={cn(
+        'relative flex items-start gap-1 overflow-x-auto px-3 py-1 scrollbar-hide touch-pan-x [mask-image:linear-gradient(to_right,transparent,#000_12px,#000_calc(100%-24px),transparent)]',
+        className,
+      )}
+      style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorX: 'contain' }}
+    >
+      <Chip
+        chipRef={registerChip('all')}
+        isActive={selectedId == null}
+        onClick={() => handleSelect(null)}
+        label="Tất cả"
+      />
+      {categories.map((cat) => {
+        const isActive = selectedId === cat.id
+        return (
+          <Chip
+            key={cat.id}
+            chipRef={registerChip(String(cat.id))}
+            isActive={isActive}
+            onClick={() => handleSelect(isActive ? null : cat.id!)}
+            category={cat}
+            label={cat.name}
+          />
+        )
+      })}
     </div>
   )
 }
 
 function Chip({
   chipRef,
-  pillId,
   isActive,
   onClick,
-  icon,
+  category,
   label,
 }: {
   chipRef: (el: HTMLButtonElement | null) => void
-  pillId: string
   isActive: boolean
   onClick: () => void
-  icon?: string
+  /** Omitted for "Tất cả" */
+  category?: BudgetCategory
   label: string
 }) {
+  const color = category?.color ?? 'var(--color-accent)'
+  // Dark ink reads on every category color, in both themes
+  const ink = isActive ? '#0A0F1E' : inkColor(category?.color ?? '')
+
   return (
-    <motion.button
+    <button
       ref={chipRef}
       type="button"
       onClick={onClick}
-      whileTap={{ scale: 0.97 }}
       aria-pressed={isActive}
-      className={cn(
-        'relative snap-start shrink-0 flex h-8 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-200',
-        // Invisible vertical padding so the touch target reaches 44px
-        'after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[""]',
-        // Inverted pill: near-white fill + navy text on the dark theme
-        isActive ? 'text-bg' : 'bg-surface2/60 text-text-muted',
-      )}
+      className="flex w-[62px] shrink-0 flex-col items-center gap-1.5 py-1 transition-transform active:scale-95"
       // pan-x (not 'manipulation'): buttons cover the whole row, so their
       // touch-action must match the scroller's or vertical swipes starting
       // on a chip scroll the page instead of being ignored
       style={{ WebkitTapHighlightColor: 'transparent', touchAction: 'pan-x' }}
     >
-      {isActive && (
-        <motion.span
-          layoutId={pillId}
-          className="absolute inset-0 rounded-full bg-text shadow-sm"
-          transition={{ type: 'tween', duration: 0.18, ease: 'easeOut' }}
-        />
-      )}
-      {icon && (
-        <CategoryIcon icon={icon} size={14} className="relative z-10" />
-      )}
-      <span className="relative z-10 whitespace-nowrap text-[12px] font-semibold tracking-tight">
+      <span
+        className={cn(
+          'flex size-11 items-center justify-center rounded-full transition-[background-color,box-shadow] duration-200',
+          !category && (isActive ? 'text-white' : 'text-accent-dark'),
+        )}
+        style={{
+          // Tint over the card color: opaque, so the wallpaper stays behind it
+          background: isActive ? color : `linear-gradient(${tint(color, 14)} 0 0), var(--color-card)`,
+          boxShadow: isActive ? `0 0 0 2px var(--color-bg), 0 0 0 4px ${color}` : 'inset 0 0 0 1px var(--color-border)',
+        }}
+      >
+        {category ? <CategoryIcon icon={category.icon} size={19} color={ink} /> : <LayoutGrid size={19} aria-hidden />}
+      </span>
+      <span
+        className={cn(
+          'line-clamp-2 w-full text-center text-[11px] leading-[1.2]',
+          isActive ? 'font-extrabold text-text' : 'font-semibold text-text-muted',
+        )}
+      >
         {label}
       </span>
-    </motion.button>
+    </button>
   )
 }

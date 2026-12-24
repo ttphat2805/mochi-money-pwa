@@ -1,17 +1,29 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
-import { CircleCheckBig, HandCoins, Plus, Search, SearchX, X } from 'lucide-react'
+import { CircleCheckBig, HandCoins, Plus } from 'lucide-react'
 import { BackButton } from '@/components/BackButton'
 import { cn, formatShort, formatVND, tint } from '@/lib/utils'
 import { triggerHaptic } from '@/lib/haptic'
-import { DEBT_COLORS, DEBT_LABELS, debtMatchesQuery, formatDebtDate, getDebtSubject, normalizePersonName } from '@/lib/debt'
+import { buildLendHistory, DEBT_COLORS, DEBT_LABELS, formatDebtDate, getDebtSubject, getSettledDate } from '@/lib/debt'
 import { useDebts, type DebtView, type PersonGroup } from '@/hooks/useDebts'
 import type { DebtDirection } from '@/types'
 import { DebtSummaryCard } from './DebtSummaryCard'
+import { TopBorrowerCard } from './TopBorrowerCard'
 import { PersonDebtCard } from './PersonDebtCard'
 import { KindIcon, PersonAvatar } from './DebtBits'
 import { useDebtSheets } from './useDebtSheets'
-import { EASE_OUT_IOS, itemVariants, listVariants } from './motion'
+import { LoadMore } from './LoadMore'
+import { EASE_OUT_IOS, itemVariants } from './motion'
 
 type DebtTab = DebtDirection | 'settled'
 type SettledFilter = 'all' | DebtDirection
@@ -22,43 +34,87 @@ const TAB_ORDER: DebtTab[] = ['lend', 'borrow', 'settled']
 interface DebtListPageProps {
   onBack: () => void
   onOpenPerson: (personKey: string) => void
+  onOpenHistory: () => void
 }
 
-/** Keep only the debts matching the search; drop people left with nothing. */
-function filterGroups(groups: PersonGroup[], query: string): PersonGroup[] {
-  if (!query.trim()) return groups
-  return groups
-    .map((g) => ({ ...g, views: g.views.filter((v) => debtMatchesQuery(v.debt, query)) }))
-    .filter((g) => g.views.length > 0)
+/** Cards / rows rendered at first; more are added while scrolling. */
+const PAGE_SIZE = 10
+
+interface ListMemory {
+  settledFilter: SettledFilter
+  limit: number
+  scrollTop: number
 }
 
-export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
+/** Where the user was when they opened a sub-page, so back returns them there. */
+let listMemory: ListMemory | null = null
+
+export function DebtListPage({ onBack, onOpenPerson, onOpenHistory }: DebtListPageProps) {
   const { isLoading, groups, settled, totals, views, personNames } = useDebts()
-  const sheets = useDebtSheets({ views, personNames, onOpenPerson })
+  const [restored] = useState(() => listMemory)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const tabsTopRef = useRef<HTMLDivElement>(null)
   // dir: +1 = moving right through the tabs, -1 = left; drives the slide direction
   const [{ tab, dir }, setTabState] = useState<{ tab: DebtTab; dir: number }>(() => {
     const saved = localStorage.getItem(TAB_KEY)
-    return { tab: saved === 'borrow' || saved === 'settled' ? saved : 'lend', dir: 1 }
+    return { tab: saved === 'borrow' || saved === 'settled' ? saved : 'lend', dir: 0 }
   })
-  const [query, setQuery] = useState('')
-  const [settledFilter, setSettledFilter] = useState<SettledFilter>('all')
+  const [settledFilter, setSettledFilter] = useState<SettledFilter>(restored?.settledFilter ?? 'all')
+
+  // A new tab / filter starts again from the first page of results
+  const listKey = `${tab}|${settledFilter}`
+  const [paging, setPaging] = useState({ key: listKey, limit: restored?.limit ?? PAGE_SIZE })
+  const limit = paging.key === listKey ? paging.limit : PAGE_SIZE
+  const loadMore = useCallback(() => setPaging({ key: listKey, limit: limit + PAGE_SIZE }), [listKey, limit])
+
+  const [tabsPinned, setTabsPinned] = useState(false)
+  useEffect(() => {
+    if (!tabsTopRef.current) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setTabsPinned(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0)),
+      { root: scrollRef.current },
+    )
+    observer.observe(tabsTopRef.current)
+    return () => observer.disconnect()
+  }, [])
+
+  // Back from a sub-page: return to the same spot once the list is there
+  useLayoutEffect(() => {
+    if (isLoading) return
+    if (listMemory && scrollRef.current) scrollRef.current.scrollTop = listMemory.scrollTop
+    listMemory = null
+  }, [isLoading])
+
+  const leaveTo = useCallback(
+    (open: () => void) => {
+      listMemory = { settledFilter, limit, scrollTop: scrollRef.current?.scrollTop ?? 0 }
+      open()
+    },
+    [settledFilter, limit],
+  )
+  const openPerson = useCallback((key: string) => leaveTo(() => onOpenPerson(key)), [leaveTo, onOpenPerson])
+  const sheets = useDebtSheets({ views, personNames, onOpenPerson: openPerson })
 
   const setTab = (t: DebtTab) => {
     if (t === tab) return
     triggerHaptic('light')
     localStorage.setItem(TAB_KEY, t)
     setTabState({ tab: t, dir: TAB_ORDER.indexOf(t) > TAB_ORDER.indexOf(tab) ? 1 : -1 })
+    // Deep in one tab → start the next one at its top, not halfway down
+    const scroller = scrollRef.current
+    if (scroller && tabsTopRef.current) {
+      const pinnedAt = tabsTopRef.current.offsetTop
+      if (scroller.scrollTop > pinnedAt) scroller.scrollTop = pinnedAt
+    }
   }
 
   const shown = useMemo(
     () => ({
-      lend: filterGroups(groups.lend, query),
-      borrow: filterGroups(groups.borrow, query),
-      settled: settled.filter(
-        (v) => (settledFilter === 'all' || v.debt.direction === settledFilter) && debtMatchesQuery(v.debt, query),
-      ),
+      lend: groups.lend,
+      borrow: groups.borrow,
+      settled: settledFilter === 'all' ? settled : settled.filter((v) => v.debt.direction === settledFilter),
     }),
-    [groups, settled, query, settledFilter],
+    [groups, settled, settledFilter],
   )
 
   const countOpen = (gs: PersonGroup[]) => gs.reduce((s, g) => s + g.views.length, 0)
@@ -68,16 +124,16 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
     { key: 'settled', label: 'Đã xong', count: shown.settled.length, color: 'var(--color-text-muted)' },
   ]
 
-  const openAdd = () => {
+  const { openAdd: openAddSheet } = sheets
+  const openAdd = useCallback(() => {
     triggerHaptic('medium')
-    sheets.openAdd(tab === 'borrow' ? 'borrow' : 'lend')
-  }
-  const hasAnyDebt = views.length > 0
-  const searching = query.trim().length > 0
+    openAddSheet(tab === 'borrow' ? 'borrow' : 'lend')
+  }, [openAddSheet, tab])
+  const topBorrower = useMemo(() => buildLendHistory(views).borrowers[0], [views])
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative flex h-full min-h-0 flex-col bg-bg">
+      <div className="relative flex h-full min-h-0 flex-col">
         {/* Header — sits on the sheet, no divider (soft-UI) */}
         <header className="shrink-0">
           <div className="safe-top" />
@@ -96,50 +152,22 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto pb-10 scrollbar-hide">
-          {/* pb leaves room for the hero's glow before the opaque sticky bar */}
+        <div ref={scrollRef} className="relative flex-1 overflow-y-auto pb-10 scrollbar-hide">
           <motion.div
-            className="px-4 pt-2 pb-5"
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_IOS }}
+            className="flex flex-col gap-3 px-4 pt-2 pb-4"
+            initial={restored ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: EASE_OUT_IOS }}
           >
-            <DebtSummaryCard totals={totals} />
+            <DebtSummaryCard totals={totals} onSelect={setTab} />
+            {topBorrower && <TopBorrowerCard borrower={topBorrower} onOpen={() => leaveTo(onOpenHistory)} />}
           </motion.div>
 
-          {/* Sticky: search + tabs. Opaque so list text never shows through
-              (backdrop-blur is weak or disabled on some phones). */}
-          <div className="sticky top-0 z-20 bg-bg px-4 pt-1 pb-4">
-            {hasAnyDebt && (
-              <div className="relative mb-3">
-                <Search size={17} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-text-hint" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Tìm theo tên, lý do, món đồ..."
-                  aria-label="Tìm trong sổ nợ"
-                  className="soft-tile h-12 w-full rounded-2xl py-2.5 pr-11 pl-11 text-text outline-none transition-[border-color,box-shadow] placeholder:text-text-hint focus:border-accent/50 focus:shadow-[0_0_0_4px_rgba(var(--color-accent-rgb),0.12)] [&::-webkit-search-cancel-button]:hidden"
-                />
-                <AnimatePresence>
-                  {searching && (
-                    <motion.button
-                      type="button"
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.6 }}
-                      onClick={() => setQuery('')}
-                      aria-label="Xoá tìm kiếm"
-                      className="!min-h-0 absolute top-1/2 right-3 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-fill-strong text-text-muted"
-                    >
-                      <X size={13} strokeWidth={2.5} />
-                    </motion.button>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-fill p-1" role="tablist">
+          <div ref={tabsTopRef} aria-hidden />
+          {/* Opaque while pinned, so list text never shows through (backdrop-blur
+              is weak or disabled on some phones); clear otherwise. */}
+          <div className={cn('sticky top-0 z-20 px-4 pt-1 pb-3', tabsPinned && 'bg-bg')}>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-surface p-1" role="tablist">
               {tabs.map((t) => {
                 const active = tab === t.key
                 return (
@@ -166,7 +194,7 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
                         initial={{ scale: 0.6, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{ type: 'spring', stiffness: 500, damping: 22 }}
-                        className="font-num relative rounded-full px-1.5 py-px text-[10px] font-bold"
+                        className="font-num relative rounded-full px-1.5 py-px text-[11px] font-bold"
                         style={{ background: tint(t.color, active ? 22 : 12), color: t.color }}
                       >
                         {t.count}
@@ -220,35 +248,31 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
             </AnimatePresence>
           </div>
 
-          {/* Content — slides in the direction of the tab change */}
+          {/* Content — slides in from the side of the new tab. No exit phase, so
+              a tab tap shows its list right away. */}
           {!isLoading && (
-            <AnimatePresence mode="wait" initial={false} custom={dir}>
-              <motion.div
-                key={tab}
-                custom={dir}
-                variants={{
-                  enter: (d: number) => ({ opacity: 0, x: 24 * d }),
-                  center: { opacity: 1, x: 0 },
-                  leave: (d: number) => ({ opacity: 0, x: -24 * d }),
-                }}
-                initial="enter"
-                animate="center"
-                exit="leave"
-                transition={{ duration: 0.22, ease: EASE_OUT_IOS }}
-              >
-                <TabContent
-                  tab={tab}
-                  shown={shown}
-                  searching={searching}
-                  sheets={sheets}
-                  onOpenPerson={onOpenPerson}
-                  onAdd={openAdd}
-                />
-              </motion.div>
-            </AnimatePresence>
+            <motion.div
+              key={tab}
+              initial={restored && dir === 0 ? false : { opacity: 0, x: 20 * dir }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_IOS }}
+            >
+              <TabContent
+                tab={tab}
+                shown={shown}
+                limit={limit}
+                scrollRef={scrollRef}
+                onLoadMore={loadMore}
+                onOpen={sheets.openDetail}
+                onSettle={sheets.settle}
+                onDelete={sheets.quickDelete}
+                onOpenPerson={openPerson}
+                onAdd={openAdd}
+              />
+            </motion.div>
           )}
 
-          <p className="mt-6 px-8 text-center text-[11px] leading-relaxed text-text-hint">
+          <p className="mt-6 px-8 text-center text-[12px] leading-relaxed text-text-hint">
             Vuốt trái một khoản để trả nhanh hoặc xoá.
             <br />
             Sổ nợ tách riêng, không tính vào chi tiêu hay ngân sách.
@@ -261,26 +285,34 @@ export function DebtListPage({ onBack, onOpenPerson }: DebtListPageProps) {
   )
 }
 
-function TabContent({
-  tab,
-  shown,
-  searching,
-  sheets,
-  onOpenPerson,
-  onAdd,
-}: {
+interface TabContentProps {
   tab: DebtTab
   shown: { lend: PersonGroup[]; borrow: PersonGroup[]; settled: DebtView[] }
-  searching: boolean
-  sheets: ReturnType<typeof useDebtSheets>
-  onOpenPerson: (key: string) => void
+  limit: number
+  scrollRef: RefObject<HTMLDivElement | null>
+  onLoadMore: () => void
+  onOpen: (view: DebtView) => void
+  onSettle: (view: DebtView) => void
+  onDelete: (view: DebtView) => void
+  onOpenPerson: (personKey: string) => void
   onAdd: () => void
-}) {
+}
+
+const TabContent = memo(function TabContent({
+  tab,
+  shown,
+  limit,
+  scrollRef,
+  onLoadMore,
+  onOpen,
+  onSettle,
+  onDelete,
+  onOpenPerson,
+  onAdd,
+}: TabContentProps) {
   if (tab === 'settled') {
     if (shown.settled.length === 0) {
-      return searching ? (
-        <NoResults />
-      ) : (
+      return (
         <EmptyState
           icon={<CircleCheckBig size={28} />}
           color="var(--color-text-muted)"
@@ -290,26 +322,19 @@ function TabContent({
       )
     }
     return (
-      <motion.div
-        variants={listVariants}
-        initial="hidden"
-        animate="show"
-        className="glass mx-4 divide-y divide-border overflow-hidden rounded-[24px]"
-      >
-        <AnimatePresence initial={false}>
-          {shown.settled.map((v) => (
-            <motion.div key={v.debt.id} variants={itemVariants} exit="exit" layout="position">
-              <SettledRow view={v} onOpen={() => sheets.openDetail(v)} />
-            </motion.div>
+      <>
+        <div className="mx-4 divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-card shadow-card">
+          {shown.settled.slice(0, limit).map((v) => (
+            <SettledRow key={v.debt.id} view={v} onOpen={onOpen} />
           ))}
-        </AnimatePresence>
-      </motion.div>
+        </div>
+        {shown.settled.length > limit && <LoadMore scrollRef={scrollRef} onLoad={onLoadMore} />}
+      </>
     )
   }
 
   const list = shown[tab]
   if (list.length === 0) {
-    if (searching) return <NoResults />
     return (
       <EmptyState
         icon={<HandCoins size={28} />}
@@ -326,25 +351,35 @@ function TabContent({
   }
 
   return (
-    <motion.div variants={listVariants} initial="hidden" animate="show" className="flex flex-col gap-3 px-4">
-      <AnimatePresence initial={false} mode="popLayout">
-        {list.map((g) => (
-          <motion.div key={g.key} variants={itemVariants} exit="exit" layout="position">
-            <PersonDebtCard
-              group={g}
-              onOpen={sheets.openDetail}
-              onOpenPerson={() => onOpenPerson(normalizePersonName(g.name))}
-              onSettle={sheets.settle}
-              onDelete={sheets.quickDelete}
-            />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </motion.div>
+    <>
+      <div className="flex flex-col gap-3 px-4">
+        <AnimatePresence initial={false} mode="popLayout">
+          {list.slice(0, limit).map((g) => (
+            <motion.div
+              key={g.key}
+              variants={itemVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              layout="position"
+            >
+              <PersonDebtCard
+                group={g}
+                onOpen={onOpen}
+                onOpenPerson={onOpenPerson}
+                onSettle={onSettle}
+                onDelete={onDelete}
+              />
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+      {list.length > limit && <LoadMore scrollRef={scrollRef} onLoad={onLoadMore} />}
+    </>
   )
-}
+})
 
-function SettledRow({ view, onOpen }: { view: DebtView; onOpen: () => void }) {
+const SettledRow = memo(function SettledRow({ view, onOpen }: { view: DebtView; onOpen: (view: DebtView) => void }) {
   const { debt } = view
   return (
     <motion.button
@@ -352,7 +387,7 @@ function SettledRow({ view, onOpen }: { view: DebtView; onOpen: () => void }) {
       whileTap={{ scale: 0.985 }}
       onClick={() => {
         triggerHaptic('light')
-        onOpen()
+        onOpen(view)
       }}
       className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-surface2"
     >
@@ -363,32 +398,23 @@ function SettledRow({ view, onOpen }: { view: DebtView; onOpen: () => void }) {
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-semibold text-text">
+        <p className="truncate text-[14px] font-semibold text-text">
           {debt.personName}{' '}
           <span className="font-normal text-text-hint">· {debt.direction === 'lend' ? 'đã trả mình' : 'mình đã trả'}</span>
         </p>
-        <p className="truncate text-[11px] text-text-hint">
+        <p className="truncate text-[12px] text-text-hint">
           {debt.kind === 'item' ? getDebtSubject(debt) : debt.title || 'Tiền'} · xong{' '}
-          {formatDebtDate((debt.settledAt ?? '').slice(0, 10) || debt.date)}
+          {formatDebtDate(getSettledDate(debt))}
         </p>
       </div>
       {debt.kind === 'money' ? (
         <span className="font-num text-[13px] font-bold text-text-muted">{formatVND(debt.amount)}đ</span>
       ) : debt.amount > 0 ? (
-        <span className="font-num text-[11px] text-text-hint">~{formatShort(debt.amount)}</span>
+        <span className="font-num text-[12px] text-text-hint">~{formatShort(debt.amount)}</span>
       ) : null}
     </motion.button>
   )
-}
-
-function NoResults() {
-  return (
-    <div className="flex flex-col items-center px-6 pt-12 text-center">
-      <SearchX size={30} className="text-text-hint" />
-      <p className="mt-3 text-[13px] text-text-muted">Không tìm thấy khoản nào</p>
-    </div>
-  )
-}
+})
 
 function EmptyState({
   icon,

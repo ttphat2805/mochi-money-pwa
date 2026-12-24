@@ -237,6 +237,8 @@ export function DebtFormSheet({
                   <span className={LABEL_CLASS}>Món gì?</span>
                   <input
                     type="text"
+                    enterKeyHint="done"
+                    autoComplete="off"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="VD: Sạc MacBook, sách, áo mưa..."
@@ -257,6 +259,7 @@ export function DebtFormSheet({
                   )}
                   <input
                     type="text"
+                    enterKeyHint="done"
                     value={personName}
                     onChange={(e) => setPersonName(e.target.value)}
                     placeholder="Tên người"
@@ -291,6 +294,8 @@ export function DebtFormSheet({
                   <span className={LABEL_CLASS}>Lý do (không bắt buộc)</span>
                   <input
                     type="text"
+                    enterKeyHint="done"
+                    autoComplete="off"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="VD: Tiền ăn Đà Lạt, ứng tiền nhà..."
@@ -304,6 +309,8 @@ export function DebtFormSheet({
                   <div className="relative">
                     <input
                       type="text"
+                      enterKeyHint="done"
+                      autoComplete="off"
                       inputMode="numeric"
                       value={itemValue}
                       onChange={(e) => {
@@ -383,6 +390,8 @@ export function DebtFormSheet({
                 <span className={LABEL_CLASS}>Ghi chú</span>
                 <input
                   type="text"
+                  enterKeyHint="done"
+                  autoComplete="off"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Ghi chú thêm..."

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { triggerHaptic } from '@/lib/haptic'
 import { SPRING_SNAPPY } from './motion'
@@ -15,6 +15,18 @@ export interface SwipeAction {
 }
 
 const ACTION_W = 72
+
+/** The row currently swiped open — only one at a time, like iOS. */
+let openRow: (() => void) | null = null
+
+function markOpen(close: () => void) {
+  if (openRow !== close) openRow?.()
+  openRow = close
+}
+
+function markClosed(close: () => void) {
+  if (openRow === close) openRow = null
+}
 
 /**
  * Row that reveals actions on a left swipe (iOS-mail style).
@@ -36,7 +48,14 @@ export function SwipeRow({
   const actionsOpacity = useTransform(x, [-width, -24, 0], [1, 0.6, 0])
   const actionsScale = useTransform(x, [-width, 0], [1, 0.85])
 
-  const settle = (open: boolean) => animate(x, open ? -width : 0, SPRING_SNAPPY)
+  const close = useCallback(() => void animate(x, 0, SPRING_SNAPPY), [x])
+  useEffect(() => () => markClosed(close), [close])
+
+  const settle = (open: boolean) => {
+    if (open) markOpen(close)
+    else markClosed(close)
+    animate(x, open ? -width : 0, SPRING_SNAPPY)
+  }
 
   const handleDragEnd = (_: unknown, info: PanInfo) => {
     const open = info.offset.x < -width / 2 || info.velocity.x < -400

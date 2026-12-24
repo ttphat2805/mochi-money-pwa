@@ -56,7 +56,7 @@ export function HomePage({ onNavigate, onSettings, onOpenDebts }: HomePageProps)
   return (
     // One scroll container: the band header scrolls away with the content,
     // the rounded sheet always reaches the bottom (min-h-full + flex-1).
-    <div className="h-full overflow-y-auto overscroll-contain" onScroll={onScroll}>
+    <div data-main-scroll className="h-full overflow-y-auto overscroll-contain" onScroll={onScroll}>
       <div className="flex min-h-full flex-col">
         {/* Keeps the status bar on color while scrolling (white iOS text) */}
         <div

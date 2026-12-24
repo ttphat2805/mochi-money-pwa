@@ -81,6 +81,8 @@ export function PersonalizationSettings() {
         <div className="relative group">
           <input
             type="text"
+            enterKeyHint="done"
+            autoComplete="off"
             value={nameInput}
             onChange={e => setNameInput(e.target.value)}
             onBlur={() => updateAppName(nameInput)}

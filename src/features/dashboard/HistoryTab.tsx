@@ -1,19 +1,18 @@
-import { CategoryFilterChips } from '@/components/CategoryFilterChips'
 import { CloseButton } from '@/components/CloseButton'
 import { NoteBadge } from '@/components/NoteBadge'
+import { SleepyMochi } from '@/components/SleepyMochi'
 import { TransactionDetailSheet } from '@/features/transactions/TransactionDetailSheet'
 import { softDeleteWithUndo } from '@/features/transactions/softDeleteWithUndo'
 import { useHistory, type TransactionWithCategory } from '@/hooks/useHistory'
-import { useShouldShowSkeleton } from '@/hooks/useShouldShowSkeleton'
+import type { DashboardData } from '@/hooks/useDashboard'
 import { triggerHaptic } from '@/lib/haptic'
-import { formatVND, getDateLabel, sumSpent, tint } from '@/lib/utils'
+import { formatVND, getDateLabel, inkColor, sumSpent, tint } from '@/lib/utils'
 import type { Transaction } from '@/types'
-import { animate, motion, useMotionValue, type PanInfo } from 'framer-motion'
-import { ChevronLeft, ChevronRight, FolderOpen, Trash } from 'lucide-react'
+import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
+import { Trash } from 'lucide-react'
 import { CategoryIcon } from '@/components/CategoryIcon'
 import * as React from 'react'
-import { useCallback, useState } from 'react'
-import { HistorySkeleton } from './HistorySkeleton'
+import { useCallback, useMemo, useState } from 'react'
 
 const SWIPE_OPEN_X = -64
 
@@ -29,6 +28,8 @@ function TxRow({
   onDelete: (tx: Transaction) => void
 }) {
   const x = useMotionValue(0)
+  // Fully hidden while closed: red would bleed through at the card's edges
+  const deleteOpacity = useTransform(x, [-8, 0], [1, 0])
   const [hasDragged, setHasDragged] = React.useState(false)
   // The delete button is only interactive while the row is swiped open, so a
   // plain tap on a closed row can never hit it
@@ -50,10 +51,11 @@ function TxRow({
   }
 
   return (
-    <div className="relative w-full bg-danger overflow-hidden">
+    <div className="relative w-full overflow-hidden">
       {/* Delete action behind the row — active only when swiped open */}
-      <button
+      <motion.button
         type="button"
+        style={{ opacity: deleteOpacity }}
         onClick={() => {
           if (!isOpen) return
           triggerHaptic('medium')
@@ -62,16 +64,17 @@ function TxRow({
         tabIndex={isOpen ? 0 : -1}
         aria-hidden={!isOpen}
         aria-label={`Xoá giao dịch ${tx.category?.name ?? ''} ${formatVND(tx.amount)}đ`}
-        className={`absolute inset-y-0 right-0 w-[64px] flex items-center justify-center ${
+        className={`absolute inset-y-0 right-0 w-[64px] flex items-center justify-center bg-danger ${
           isOpen ? '' : 'pointer-events-none'
         }`}
       >
         <Trash className="size-4 text-white" />
-      </button>
+      </motion.button>
 
       <motion.button
         type="button"
         drag="x"
+        dragDirectionLock
         dragConstraints={{ left: SWIPE_OPEN_X, right: 0 }}
         dragElastic={0.05}
         style={{ x }}
@@ -86,7 +89,7 @@ function TxRow({
           onSelect(tx)
         }}
         whileTap={{ backgroundColor: 'var(--color-fill)' }}
-        className="flex min-h-[58px] items-center gap-3 px-3 py-3 bg-card transition-colors cursor-grab active:cursor-grabbing text-left w-full relative z-10"
+        className="flex min-h-[58px] items-center gap-3 px-4 py-2.5 bg-card transition-colors cursor-grab active:cursor-grabbing text-left w-full relative z-10"
       >
         <div
           className="shrink-0 flex items-center justify-center rounded-[12px] border border-border/40"
@@ -112,10 +115,8 @@ function TxRow({
               <NoteBadge />
             )}
           </div>
-          <p className="font-num text-[11px] text-text-hint truncate opacity-90">
-            {getDateLabel(tx.date)}
-            {tx.note ? ` · ${tx.note}` : ''}
-          </p>
+          {/* The day is in the group header */}
+          {tx.note && <p className="truncate text-[12px] text-text-hint">{tx.note}</p>}
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
@@ -148,8 +149,15 @@ function groupByDate(txs: TransactionWithCategory[]): [string, TransactionWithCa
 
 // ── Main HistoryTab ────────────────────────────────────────────
 
-export function HistoryTab() {
-  const history = useHistory()
+interface HistoryTabProps {
+  data: DashboardData
+  categoryId: number | null
+  onClearCategory: () => void
+}
+
+export function HistoryTab({ data, categoryId, onClearCategory }: HistoryTabProps) {
+  const transactions = useHistory(data.monthTxs, categoryId)
+  const category = data.selected?.category
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null)
 
   const handleSelect = useCallback((tx: Transaction) => setSelectedTx(tx), [])
@@ -160,128 +168,59 @@ export function HistoryTab() {
     void softDeleteWithUndo({ id: tx.id, amount: tx.amount })
   }, [])
 
-  const groups = groupByDate(history.filteredTransactions)
-
-  // Month navigation
-  const currentIdx = history.monthKeys.indexOf(history.selectedMonth)
-  const canGoBack = currentIdx < history.monthKeys.length - 1
-  const canGoForward = currentIdx > 0
-
-  const showSkeleton = useShouldShowSkeleton(history.isLoading)
-
-  if (showSkeleton) return <HistorySkeleton />
+  const noteCount = transactions.filter((t) => t.isNote).length
+  const groups = useMemo(() => groupByDate(transactions), [transactions])
 
   return (
     <>
-      <div className="flex flex-col pb-32 pt-2 animate-in fade-in duration-150">
-
-        {/* Month navigation row */}
-        <div className="flex items-center justify-between px-4 pt-2 pb-3">
-          <button
-            type="button"
-            onClick={() => {
-              if (!canGoBack) return
-              triggerHaptic('light')
-              history.setSelectedMonth(history.monthKeys[currentIdx + 1])
-            }}
-            disabled={!canGoBack}
-            aria-label="Tháng trước"
-            className="flex size-11 items-center justify-center rounded-full bg-surface active:bg-surface2 transition-colors disabled:opacity-30"
-          >
-            <ChevronLeft size={16} />
-          </button>
-
-          <div className="text-center">
-            <p className="text-[15px] font-semibold text-text">{history.monthLabel}</p>
-            <p className="font-num text-[12px] text-text-muted mt-0.5">
-              {history.isLoading ? '—' : `${formatVND(history.monthTotal)}đ tổng chi`}
+      <div className="flex flex-col pb-32 pt-3 animate-in fade-in duration-150">
+        {/* What the list adds up to, for the active filter */}
+        {(category || transactions.length > 0) && (
+          <div className="mx-4 mb-3 flex items-center gap-3 rounded-[20px] border border-border bg-card px-4 py-2.5">
+            {category && <CategoryIcon icon={category.icon} size={20} color={inkColor(category.color)} />}
+            <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-text-muted">
+              {transactions.length - noteCount} giao dịch
+              {noteCount > 0 && ` · ${noteCount} ghi chú`}
             </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!canGoForward) return
-              triggerHaptic('light')
-              history.setSelectedMonth(history.monthKeys[currentIdx - 1])
-            }}
-            disabled={!canGoForward}
-            aria-label="Tháng sau"
-            className="flex size-11 items-center justify-center rounded-full bg-surface active:bg-surface2 transition-colors disabled:opacity-30"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-
-        {/* Category filter chips */}
-        {history.activeCategories.length > 0 && (
-          <CategoryFilterChips
-            className="mb-3"
-            categories={history.activeCategories}
-            selectedId={history.selectedCategoryId}
-            onSelect={history.setSelectedCategoryId}
-          />
-        )}
-
-        {/* Active filter summary header */}
-        {history.selectedCategoryId != null && history.selectedCategory && (
-          <div
-            className="mx-4 mb-3 p-3 rounded-xl flex items-center gap-3"
-            style={{ background: tint(history.selectedCategory.color, 8) }}
-          >
-            <CategoryIcon
-              icon={history.selectedCategory.icon}
-              size={24}
-              color={history.selectedCategory.color}
-            />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate" style={{ color: history.selectedCategory.color }}>
-                {history.selectedCategory.name}
-              </p>
-              <p className="text-xs text-text-muted font-num">
-                {history.filteredTransactions.length} giao dịch ·{' '}
-                {formatVND(history.filteredTotal)}đ
-              </p>
-            </div>
-            <CloseButton
-              label="Bỏ lọc danh mục"
-              onClick={() => history.setSelectedCategoryId(null)}
-            />
+            <p className="font-num text-[15px] font-black text-text">{formatVND(sumSpent(transactions))}đ</p>
+            {category && <CloseButton label="Bỏ lọc danh mục" onClick={onClearCategory} />}
           </div>
         )}
 
         {/* Transaction list — reserved height so switching filters can't
             collapse the page and cause a vertical scroll jump */}
         <div className="min-h-[55dvh]">
-        {history.isLoading ? null : history.filteredTransactions.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 px-8 text-center">
-            <FolderOpen size={40} className="text-text-hint mb-3" />
-            <p className="text-[14px] font-medium text-text-muted">
-              {history.selectedCategoryId
-                ? 'Không có giao dịch cho danh mục này'
-                : 'Chưa có giao dịch tháng này'}
+        {transactions.length === 0 ? (
+          <div className="flex flex-col items-center px-8 pt-14 text-center">
+            <SleepyMochi size={116} />
+            <p className="mt-4 text-[14px] font-semibold text-text-muted">
+              {category ? `Không có giao dịch ${category.name} trong tháng này` : 'Chưa có giao dịch trong tháng này'}
             </p>
           </div>
         ) : (
           // No keyed remount here: re-keying on filter change would unmount
           // and remount every swipeable row just to replay a fade
-          <div className="mx-4 rounded-[16px] border border-border bg-card overflow-hidden">
-            {groups.map(([date, txs], groupIdx) => {
+          <div className="mx-4 flex flex-col gap-3">
+            {groups.map(([date, txs]) => {
               const dayTotal = sumSpent(txs)
               return (
-                <div key={date} className={groupIdx > 0 ? 'border-t border-border' : ''}>
+                <div
+                  key={date}
+                  // content-visibility: days off screen cost nothing to lay out or paint
+                  className="overflow-hidden rounded-[20px] border border-border bg-card [contain-intrinsic-size:auto_160px] [content-visibility:auto]"
+                >
                   {/* Date header */}
-                  <div className="flex items-center justify-between px-3 py-2 bg-bg">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-text-hint">
+                  <div className="flex items-center justify-between px-4 pt-3 pb-1">
+                    <span className="text-[13px] font-bold text-text">
                       {getDateLabel(date)}
                     </span>
-                    <span className="font-num text-[11px] text-text-muted">
+                    <span className="font-num text-[12px] text-text-muted">
                       −{formatVND(dayTotal)}đ
                     </span>
                   </div>
 
                   {/* Transactions for that day */}
-                  <div className="px-1">
+                  <div>
                     {txs.map((tx) => (
                       <TxRow key={tx.id} tx={tx} onSelect={handleSelect} onDelete={handleDelete} />
                     ))}

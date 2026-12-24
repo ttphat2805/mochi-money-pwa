@@ -55,6 +55,7 @@ function LimitEditor({
       <div className="flex items-center bg-fill rounded-[18px] p-1.5 border border-border">
         <input
           type="text"
+          autoComplete="off"
           pattern="[0-9]*"
           inputMode="numeric"
           enterKeyHint="done"

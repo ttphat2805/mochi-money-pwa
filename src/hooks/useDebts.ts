@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { toast } from 'sonner'
 import { db } from '@/lib/db'
 import { getTodayString } from '@/lib/utils'
+import { useToday } from '@/hooks/useToday'
 import {
   cleanPersonName,
   getDueState,
@@ -122,6 +123,7 @@ export function useDebts() {
     void purgeStaleDeleted()
   }, [])
 
+  const today = useToday()
   const rawDebts = useLiveQuery(() => db.debts.toArray(), [])
   const rawPayments = useLiveQuery(() => db.debtPayments.toArray(), [])
   const isLoading = rawDebts === undefined || rawPayments === undefined
@@ -129,7 +131,6 @@ export function useDebts() {
   const payments = rawPayments ?? EMPTY_PAYMENTS
 
   const derived = useMemo(() => {
-    const today = getTodayString()
     const byDebt = new Map<number, DebtPayment[]>()
     for (const p of payments) {
       const list = byDebt.get(p.debtId) ?? []
@@ -193,7 +194,7 @@ export function useDebts() {
       totals,
       personNames,
     }
-  }, [debts, payments])
+  }, [debts, payments, today])
 
   return { isLoading, ...derived }
 }
@@ -248,20 +249,36 @@ export async function updateDebt(id: number, input: DebtInput): Promise<void> {
   }
 }
 
+/**
+ * Current state of a debt that is still open, else null. Call inside a
+ * transaction: a double tap then sees the first tap's result, not a stale row.
+ */
+async function getOpenDebt(id: number): Promise<{ debt: Debt; remaining: number } | null> {
+  const debt = await db.debts.get(id)
+  if (!debt || debt.settledAt || debt.deletedAt) return null
+  const paid = sumPayments(await db.debtPayments.where('debtId').equals(id).toArray())
+  return { debt, remaining: getRemaining(debt, paid) }
+}
+
 /** Record a (partial) repayment. Auto-settles when the debt is fully paid. */
 export async function addPayment(debt: Debt, amount: number, date = getTodayString()): Promise<void> {
   if (debt.id == null || amount <= 0) return
   const debtId = debt.id
   try {
+    let saved = false
     let settled = false
     await db.transaction('rw', [db.debts, db.debtPayments], async () => {
-      await db.debtPayments.add({ debtId, amount, date, createdAt: new Date().toISOString() })
-      const paid = sumPayments(await db.debtPayments.where('debtId').equals(debtId).toArray())
-      if (paid >= debt.amount) {
+      const fresh = await getOpenDebt(debtId)
+      if (!fresh) return
+      const added = Math.min(amount, fresh.remaining)
+      if (added > 0) await db.debtPayments.add({ debtId, amount: added, date, createdAt: new Date().toISOString() })
+      saved = true
+      if (added >= fresh.remaining) {
         await db.debts.update(debtId, { settledAt: new Date().toISOString() })
         settled = true
       }
     })
+    if (!saved) return
     toast.success(settled ? 'Xong! Khoản này đã trả hết 🎉' : 'Đã ghi nhận lần trả')
   } catch {
     toast.error('Không lưu được, thử lại nhé')
@@ -287,22 +304,27 @@ export async function deletePayment(debt: Debt, paymentId: number): Promise<void
  * Mark as fully settled. For money, the outstanding part is recorded as a
  * final payment so the history always adds up.
  */
-export async function settleDebt(debt: Debt, remaining: number): Promise<void> {
+export async function settleDebt(debt: Debt): Promise<void> {
   if (debt.id == null) return
   const debtId = debt.id
+  let saved = false
   try {
     await db.transaction('rw', [db.debts, db.debtPayments], async () => {
-      if (debt.kind === 'money' && remaining > 0) {
+      const fresh = await getOpenDebt(debtId)
+      if (!fresh) return
+      if (fresh.debt.kind === 'money' && fresh.remaining > 0) {
         await db.debtPayments.add({
           debtId,
-          amount: remaining,
+          amount: fresh.remaining,
           date: getTodayString(),
           note: 'Trả hết',
           createdAt: new Date().toISOString(),
         })
       }
       await db.debts.update(debtId, { settledAt: new Date().toISOString() })
+      saved = true
     })
+    if (!saved) return
     toast.success(debt.kind === 'item' ? 'Đã đánh dấu trả đồ 🎉' : 'Xong! Khoản này đã trả hết 🎉', {
       action: {
         label: 'Hoàn tác',
@@ -371,25 +393,26 @@ export async function removeDebt(debt: Debt): Promise<void> {
  * Recorded as payments (note "Bù trừ") so history stays explainable.
  */
 export async function offsetPerson(open: DebtView[]): Promise<void> {
-  const toCandidate = (v: DebtView) => ({ debtId: v.debt.id!, remaining: v.remaining, date: v.debt.date })
-  const money = open.filter((v) => v.debt.kind === 'money' && !v.debt.settledAt && v.debt.id != null)
-  const plan = planOffset(
-    money.filter((v) => v.debt.direction === 'lend').map(toCandidate),
-    money.filter((v) => v.debt.direction === 'borrow').map(toCandidate),
-  )
-  if (plan.amount <= 0) return
-
+  const ids = open.flatMap((v) => (v.debt.kind === 'money' && v.debt.id != null ? [v.debt.id] : []))
   const today = getTodayString()
   const now = new Date().toISOString()
+  let saved = false
   try {
     await db.transaction('rw', [db.debts, db.debtPayments], async () => {
+      const fresh = (await Promise.all(ids.map(getOpenDebt))).filter((d) => d !== null)
+      const side = (direction: DebtDirection) =>
+        fresh
+          .filter((d) => d.debt.direction === direction)
+          .map((d) => ({ debtId: d.debt.id!, remaining: d.remaining, date: d.debt.date }))
+      const plan = planOffset(side('lend'), side('borrow'))
       for (const p of plan.payments) {
         await db.debtPayments.add({ debtId: p.debtId, amount: p.amount, date: today, note: 'Bù trừ', createdAt: now })
-        const debt = await db.debts.get(p.debtId)
-        const paid = sumPayments(await db.debtPayments.where('debtId').equals(p.debtId).toArray())
-        if (debt && paid >= debt.amount) await db.debts.update(p.debtId, { settledAt: now })
+        const remaining = fresh.find((d) => d.debt.id === p.debtId)?.remaining ?? 0
+        if (p.amount >= remaining) await db.debts.update(p.debtId, { settledAt: now })
       }
+      saved = plan.amount > 0
     })
+    if (!saved) return
     toast.success('Đã bù trừ hai bên')
   } catch {
     toast.error('Không bù trừ được, thử lại nhé')
